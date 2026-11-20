@@ -5,6 +5,7 @@ members = [
     "crates/reva-macho",
     "crates/reva-cli",
     "crates/reva-decomp",
+    "crates/reva-artifacts",
     "crates/reva-arch",
     "crates/reva-analysis",
     "crates/reva-export",
@@ -23,6 +24,7 @@ default-members = [
     "crates/reva-macho",
     "crates/reva-cli",
     "crates/reva-decomp",
+    "crates/reva-artifacts",
     "crates/reva-arch",
     "crates/reva-analysis",
     "crates/reva-export",
@@ -60,6 +62,16 @@ reva-diff = { path = "crates/reva-diff" }
 reva-db = { path = "crates/reva-db" }
 reva-emu = { path = "crates/reva-emu" }
 reva-decomp = { path = "crates/reva-decomp" }
+reva-artifacts = { path = "crates/reva-artifacts" }
+goblin = { version = "0.10", default-features = false, features = ["std", "elf32", "elf64", "pe32", "pe64", "mach32", "mach64", "endian_fd", "archive", "te"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+gimli = { version = "0.31", default-features = false, features = ["read", "std"] }
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.11"
+flate2 = "1"
+plist = "1"
+quick-xml = "0.37"
 yaxpeax-arm = "0.5"
 yaxpeax-x86 = "2"
 symbolic-demangle = "12"

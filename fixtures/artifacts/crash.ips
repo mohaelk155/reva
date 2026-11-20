@@ -1,0 +1,90 @@
+{"app_name": "RevaDemo", "timestamp": "2025-03-01 10:00:00.00 +0100", "app_version": "1.4", "bug_type": "309", "os_version": "iPhone OS 18.3 (22D63)", "bundleID": "com.reva.demo", "build_version": "42", "incident_id": "A1B2C3D4-0000-1111-2222-333344445555"}
+{
+  "procName": "RevaDemo",
+  "procPath": "/private/var/containers/Bundle/Application/X/RevaDemo.app/RevaDemo",
+  "pid": 811,
+  "cpuType": "ARM-64",
+  "modelCode": "iPhone15,2",
+  "parentProc": "launchd",
+  "exception": {
+    "type": "EXC_BREAKPOINT",
+    "signal": "SIGTRAP",
+    "codes": "0x0000000000000001, 0x00000001045a1b2c"
+  },
+  "termination": {
+    "namespace": "SIGNAL",
+    "indicator": "Trace/BPT trap: 5",
+    "code": 5
+  },
+  "faultingThread": 0,
+  "usedImages": [
+    {
+      "name": "RevaDemo",
+      "path": "/RevaDemo.app/RevaDemo",
+      "base": 4365680640,
+      "size": 1048576,
+      "uuid": "11111111-2222-3333-4444-555555555555",
+      "arch": "arm64"
+    },
+    {
+      "name": "libswiftCore.dylib",
+      "base": 6442450944,
+      "size": 4194304,
+      "arch": "arm64e"
+    }
+  ],
+  "threads": [
+    {
+      "triggered": true,
+      "id": 1,
+      "queue": "com.apple.main-thread",
+      "threadState": {
+        "x": [
+          {
+            "value": 0
+          },
+          {
+            "value": 4365681000
+          }
+        ],
+        "pc": {
+          "value": 4365753132
+        },
+        "lr": {
+          "value": 4365753000
+        },
+        "sp": {
+          "value": 6100000000
+        },
+        "far": {
+          "value": 0
+        },
+        "esr": {
+          "value": 4060086273
+        }
+      },
+      "frames": [
+        {
+          "imageIndex": 0,
+          "imageOffset": 72492,
+          "symbol": "ViewModel.load()",
+          "symbolLocation": 300
+        },
+        {
+          "imageIndex": 1,
+          "imageOffset": 1234,
+          "symbol": "swift_task_switch"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "frames": [
+        {
+          "imageIndex": 1,
+          "imageOffset": 999
+        }
+      ]
+    }
+  ]
+}

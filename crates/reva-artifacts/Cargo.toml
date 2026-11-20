@@ -1,0 +1,23 @@
+[package]
+name = "reva-artifacts"
+description = "Reva: inventario estático de artefactos (Go, Rust, GPU, modelos, IL2CPP, Godot, PE/ELF/Mach-O, LNK, IPS, BEAM, NuGet, WASM, EVM, SQLite, PyInstaller, Deno, Flutter, APK…)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+goblin.workspace = true
+zip.workspace = true
+gimli.workspace = true
+md-5.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+flate2.workspace = true
+quick-xml.workspace = true
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[lints]
+workspace = true
