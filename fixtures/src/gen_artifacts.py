@@ -554,6 +554,44 @@ libflutter = b"\x7fELF" + b"\0" * 60 + SNAP_HASH + b"\0" + b"3.5.3 (stable) (Tue
 write("flutter_demo.apk", apk({"lib/arm64-v8a/libapp.so": libapp, "lib/arm64-v8a/libflutter.so": libflutter, "lib/armeabi-v7a/libapp.so": libapp, "lib/armeabi-v7a/libflutter.so": libflutter}, signed=False))
 write("AndroidManifest.bin.xml", axml(MANIFEST))
 
+# ---------------------------------------------------------------- .NET: ensamblados reales (PyPI, MIT) + bundle single-file
+for whl, member, name in [("clr_loader", "clr_loader/ffi/dlls/amd64/ClrLoader.dll", "ClrLoader.dll"), ("pythonnet", "pythonnet/runtime/Python.Runtime.dll", "Python.Runtime.dll")]:
+    if not os.path.exists(out(name)):
+        d = os.path.join(TMP, "whl")
+        run(sys.executable, "-m", "pip", "download", "--no-deps", "-q", "-d", d, whl)
+        w = [f for f in os.listdir(d) if f.startswith(whl.replace("-", "_"))][0]
+        with zipfile.ZipFile(os.path.join(d, w)) as z:
+            write(name, z.read(member))
+
+def dotnet_bundle():
+    sig = bytes([0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38, 0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32, 0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18, 0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae])
+    host = bytearray(open(out("win_imports.exe"), "rb").read())
+    ph = len(host)
+    host += b"\0" * 8 + sig + b"\0" * 24   # marcador del apphost (offset del manifiesto + firma)
+    def s7(x):
+        x = x.encode(); n = len(x); o = b""
+        while True:
+            c = n & 0x7f; n >>= 7
+            o += bytes([c | (0x80 if n else 0)])
+            if not n: return o + x
+    files = [("RevaApp.dll", 1, open(out("ClrLoader.dll"), "rb").read()), ("System.Private.CoreLib.dll", 1, b"MZ" + b"\0" * 64),
+             ("libSystem.Native.so", 2, b"\x7fELF" + b"\0" * 32), ("RevaApp.deps.json", 3, b'{"runtimeTarget":{"name":".NETCoreApp,Version=v8.0"}}'),
+             ("RevaApp.runtimeconfig.json", 4, b'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')]
+    entries, rc = [], (0, 0)
+    for p_, t, d in files:
+        entries.append((len(host), len(d), t, p_))
+        if t == 4: rc = (len(host), len(d))
+        if t == 3: dj = (len(host), len(d))
+        host += d
+    man = struct.pack("<IIi", 6, 0, len(files)) + s7("RevaBundleId") + struct.pack("<qqqqQ", dj[0], dj[1], rc[0], rc[1], 0)
+    for o, n, t, p_ in entries:
+        man += struct.pack("<qqq", o, n, 0) + bytes([t]) + s7(p_)
+    moff = len(host)
+    host += man
+    struct.pack_into("<Q", host, ph, moff)
+    return bytes(host)
+write("dotnet_singlefile.exe", dotnet_bundle())
+
 print("fixtures en", OUT)
 for f in sorted(os.listdir(OUT)):
     print(f"  {f:32} {os.path.getsize(out(f)):>9}")

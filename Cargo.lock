@@ -3092,6 +3092,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "reva-dotnet"
+version = "0.1.0"
+dependencies = [
+ "goblin",
+ "reva-artifacts",
+ "reva-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "reva-emu"
 version = "0.1.0"
 dependencies = [

@@ -1,3 +1,4 @@
+#![allow(clippy::indexing_slicing)]
 //! cargo run -p reva-artifacts --example dump -- <fichero> [formato]
 fn main() {
     let a: Vec<String> = std::env::args().collect();
