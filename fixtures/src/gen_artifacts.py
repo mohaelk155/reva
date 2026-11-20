@@ -661,6 +661,56 @@ open(os.path.join(ea, "resources", "app.asar"), "wb").write(asar)
 exe = b"MZ" + b"\0" * 1024 + b"Chrome/126.0.6478.127 Electron/31.2.0 Safari/537.36\0" + b"dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX" + bytes([1, 8]) + b"10110r00" + b"\0" * (1 << 20)
 open(os.path.join(ea, "RevaDemo.exe"), "wb").write(exe)
 
+# ---------------------------------------------------------------- firmware compuesto
+import lzma, random
+def firmware():
+    rnd = random.Random(1234)
+    img = bytearray()
+    def pad(to, fill=b"\xff"):
+        while len(img) < to: img.extend(fill)
+    # 1) uImage con kernel gzip
+    kernel = b"\x7fELF-kernel-image" + bytes(rnd.getrandbits(8) for _ in range(3000))
+    kgz = gzip.compress(kernel, mtime=0)
+    hdr = struct.pack(">IIIIIIIBBBB32s", 0x27051956, 0, 1700000000, len(kgz), 0x80008000, 0x80008000, zlib.crc32(kgz), 5, 2, 2, 1, b"Linux-5.10.0-reva")
+    hdr = hdr[:4] + struct.pack(">I", zlib.crc32(hdr)) + hdr[8:]
+    img += hdr + kgz
+    pad(0x2000)
+    # 2) DTB
+    dtb = struct.pack(">IIIIIIIIII", 0xd00dfeed, 64, 56, 60, 40, 17, 16, 0, 4, 0) + b"\0" * 24
+    img += dtb
+    pad(0x3000)
+    # 3) cpio newc gzip (initramfs)
+    def cpio_entry(name, data, mode):
+        n = name.encode() + b"\0"
+        h = b"070701" + b"".join(b"%08x" % v for v in [1, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(n), 0])
+        e = h + n
+        e += b"\0" * ((4 - len(e) % 4) % 4)
+        e += data + b"\0" * ((4 - len(data) % 4) % 4)
+        return e
+    busybox = open(out("hello_weak.elf"), "rb").read()
+    cp = b""
+    cp += cpio_entry("etc", b"", 0o040755)
+    cp += cpio_entry("etc/passwd", b"root:x:0:0:root:/root:/bin/sh\nadmin:x:1000:1000::/home/admin:/bin/sh\n", 0o100644)
+    cp += cpio_entry("etc/shadow", b"root:$1$abcdefgh$QWERTYUIOPASDFGHJKLZX.:19000:0:99999:7:::\nadmin::19000:0:99999:7:::\n", 0o100600)
+    cp += cpio_entry("etc/init.d/rcS", b"#!/bin/sh\n/usr/sbin/telnetd -l /bin/sh\n/usr/sbin/httpd -p 80\n", 0o100755)
+    cp += cpio_entry("bin/busybox", busybox, 0o100755)
+    cp += cpio_entry("../../escape.txt", b"no debe salir del directorio", 0o100644)
+    cp += cpio_entry("TRAILER!!!", b"", 0)
+    img += gzip.compress(cp, mtime=0)
+    pad(0x8000)
+    # 4) squashfs (cabecera + datos de alta entropía)
+    sq_data = bytes(rnd.getrandbits(8) for _ in range(0x6000))
+    sb = struct.pack("<IIIIIHHHHHHQQ", 0x73717368, 42, 1700000000, 131072, 1, 4, 17, 0, 1, 4, 0, 0, 0x6000)
+    img += sb.ljust(96, b"\0") + sq_data[96:]
+    pad(0x10000)
+    # 5) xz con configuración + clave privada PEM
+    img += lzma.compress(b"wifi_password=SuperSecreta123\nadmin_token=abcd\n", format=lzma.FORMAT_XZ)
+    pad(0x10800)
+    img += open(KEY, "rb").read()
+    pad(0x12000)
+    return bytes(img)
+write("router_fw.bin", firmware())
+
 print("fixtures en", OUT)
 for f in sorted(os.listdir(OUT)):
     if os.path.isfile(out(f)):
