@@ -1,0 +1,5 @@
+﻿"Time of Day","Process Name","PID","Operation","Path","Result","Detail"
+"10:00:00","RevaDemo.exe","4242","RegSetValue","HKCU\Software\Microsoft\Windows\CurrentVersion\Run\RevaDemo","SUCCESS","Type: REG_SZ"
+"10:00:01","RevaDemo.exe","4242","CreateFile","C:\Users\u\AppData\Roaming\Reva\cfg.json","SUCCESS",""
+"10:00:02","RevaDemo.exe","4242","TCP Connect","desktop:50000 -> api.reva.test:https","SUCCESS",""
+"10:00:03","RevaDemo.exe","4242","Process Create","C:\Windows\System32\cmd.exe","SUCCESS",""

@@ -1,0 +1,8 @@
+1201  10:00:00.000001 execve("/usr/bin/revaapp", ["revaapp"], 0x7ffc /* 20 vars */) = 0
+1201  10:00:00.000100 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+1201  10:00:00.000200 openat(AT_FDCWD, "/home/u/.config/reva/token", O_RDONLY) = -1 ENOENT (No such file or directory)
+1201  10:00:00.000300 openat(AT_FDCWD, "/tmp/reva.log", O_WRONLY|O_CREAT|O_APPEND, 0644) = 4
+1201  10:00:00.000400 socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) = 5
+1201  10:00:00.000500 connect(5, {sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("93.184.216.34")}, 16) = 0
+1202  10:00:00.000600 execve("/bin/sh", ["sh", "-c", "id"], 0x55 /* 20 vars */) = 0
+1201  10:00:00.000700 unlinkat(AT_FDCWD, "/tmp/reva.lock", 0) = 0

@@ -10,6 +10,11 @@ reva-core = { workspace = true }
 reva-artifacts = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+plist = { workspace = true }
+zip = { workspace = true }
+quick-xml = { workspace = true }
+regex = { workspace = true }
+reva-web = { workspace = true }
 
 [lints]
 workspace = true

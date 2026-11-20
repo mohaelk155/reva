@@ -711,6 +711,131 @@ def firmware():
     return bytes(img)
 write("router_fw.bin", firmware())
 
+# ---------------------------------------------------------------- capturas
+import plistlib
+def eth_ipv4(src, dst, proto, l4):
+    ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, 20 + len(l4), 1, 0, 64, proto, 0, bytes(src), bytes(dst))
+    return b"\x00\x11\x22\x33\x44\x55" + b"\x66\x77\x88\x99\xaa\xbb" + b"\x08\x00" + ip + l4
+def udp(sp, dp, payload):
+    return struct.pack(">HHHH", sp, dp, 8 + len(payload), 0) + payload
+def tcp(sp, dp, payload, flags=0x18):
+    return struct.pack(">HHIIBBHHH", sp, dp, 1, 1, 0x50, flags, 65535, 0, 0) + payload
+def dns_q(name, qid=0x1234, resp=False, ip=None):
+    q = b"".join(bytes([len(x)]) + x.encode() for x in name.split(".")) + b"\0" + struct.pack(">HH", 1, 1)
+    h = struct.pack(">HHHHHH", qid, 0x8180 if resp else 0x0100, 1, 1 if resp else 0, 0, 0)
+    a = (b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + bytes(ip)) if resp else b""
+    return h + q + a
+def client_hello(sni):
+    ext_sni = struct.pack(">HHHBH", 0, len(sni) + 5, len(sni) + 3, 0, len(sni)) + sni.encode()
+    alpn = b"\x00\x10" + struct.pack(">HH", 14, 12) + b"\x02h2\x08http/1.1"
+    exts = ext_sni + alpn
+    body = b"\x03\x03" + b"\x11" * 32 + b"\x00" + struct.pack(">H", 2) + b"\x13\x01" + b"\x01\x00" + struct.pack(">H", len(exts)) + exts
+    hs = b"\x01" + struct.pack(">I", len(body))[1:] + body
+    return b"\x16\x03\x01" + struct.pack(">H", len(hs)) + hs
+C, S, D = [192, 168, 1, 10], [93, 184, 216, 34], [8, 8, 8, 8]
+PKTS = [
+    eth_ipv4(C, D, 17, udp(53000, 53, dns_q("api.reva.test"))),
+    eth_ipv4(D, C, 17, udp(53, 53000, dns_q("api.reva.test", resp=True, ip=S))),
+    eth_ipv4(C, S, 6, tcp(50000, 443, b"", 0x02)),
+    eth_ipv4(C, S, 6, tcp(50000, 443, client_hello("api.reva.test"))),
+    eth_ipv4(C, S, 6, tcp(50001, 80, b"GET /v1/status?id=7 HTTP/1.1\r\nHost: legacy.reva.test\r\nUser-Agent: reva\r\n\r\n")),
+    eth_ipv4(S, C, 6, tcp(80, 50001, b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")),
+]
+pc = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1)
+for k, pk in enumerate(PKTS):
+    pc += struct.pack("<IIII", 1700000000 + k, 500 * k, len(pk), len(pk)) + pk
+write("traffic.pcap", pc)
+def pad4(b): return b + b"\0" * ((4 - len(b) % 4) % 4)
+shb_body = struct.pack("<IHHq", 0x1A2B3C4D, 1, 0, -1)
+ng = struct.pack("<II", 0x0A0D0D0A, 12 + len(shb_body)) + shb_body + struct.pack("<I", 12 + len(shb_body))
+idb_body = struct.pack("<HHI", 1, 0, 65535) + struct.pack("<HHB", 9, 1, 6) + b"\0\0\0" + struct.pack("<HH", 0, 0)
+ng += struct.pack("<II", 1, 12 + len(idb_body)) + idb_body + struct.pack("<I", 12 + len(idb_body))
+for k, pk in enumerate(PKTS):
+    ts = (1700000000 + k) * 1000000
+    body = struct.pack("<IIIII", 0, ts >> 32, ts & 0xffffffff, len(pk), len(pk)) + pad4(pk)
+    ng += struct.pack("<II", 6, 12 + len(body)) + body + struct.pack("<I", 12 + len(body))
+write("traffic.pcapng", ng)
+
+har = {"log": {"version": "1.2", "creator": {"name": "Reva tests", "version": "1"}, "pages": [], "entries": [
+    {"startedDateTime": "2025-01-01T10:00:00Z", "time": 120.5, "request": {"method": "POST", "url": "https://api.reva.test/v1/login", "headers": [{"name": "Authorization", "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefghijklmnopqrstuv"}]}, "response": {"status": 200, "content": {"size": 512, "mimeType": "application/json"}}},
+    {"startedDateTime": "2025-01-01T10:00:01Z", "time": 30, "request": {"method": "GET", "url": "https://api.reva.test/v1/users/12345?fields=name&lang=es", "headers": []}, "response": {"status": 200, "content": {"size": 128, "mimeType": "application/json"}}},
+    {"startedDateTime": "2025-01-01T10:00:02Z", "time": 31, "request": {"method": "GET", "url": "https://api.reva.test/v1/users/67890", "headers": []}, "response": {"status": 404, "content": {"size": 0, "mimeType": "application/json"}}},
+    {"startedDateTime": "2025-01-01T10:00:03Z", "time": 15, "request": {"method": "GET", "url": "http://cdn.reva.test/logo.png", "headers": [{"name": "Cookie", "value": "session=abcdef0123456789"}]}, "response": {"status": 200, "content": {"size": 2048, "mimeType": "image/png"}}}]}}
+write("session.har", json.dumps(har, indent=1).encode())
+b = io.BytesIO()
+with zipfile.ZipFile(b, "w") as z:
+    z.writestr("raw/01_c.txt", "POST /api/token HTTP/1.1\r\nHost: auth.reva.test\r\nAuthorization: Basic dXNlcjpwYXNz\r\n\r\nuser=a")
+    z.writestr("raw/01_s.txt", "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"t\":1}")
+    z.writestr("raw/01_m.xml", "<Session/>")
+    z.writestr("raw/02_c.txt", "CONNECT secure.reva.test:443 HTTP/1.1\r\nHost: secure.reva.test:443\r\n\r\n")
+    z.writestr("raw/02_s.txt", "HTTP/1.1 200 Connection Established\r\n\r\n")
+write("fiddler.saz", b.getvalue())
+b = io.BytesIO()
+with zipfile.ZipFile(b, "w") as z:
+    z.writestr("version", "2")
+    z.writestr("metadata", "[global]\nsigrok version=0.5.2\n\n[device 1]\ncapturefile=logic-1\ntotal probes=2\nsamplerate=1 MHz\ntotal analog=0\nprobe1=SCL\nprobe2=SDA\nunitsize=1\n")
+    z.writestr("logic-1-1", bytes([0b11, 0b10, 0b00, 0b01] * 2500))
+write("i2c_capture.sr", b.getvalue())
+
+appd = out("RevaDemo.app")
+shutil.rmtree(appd, ignore_errors=True)
+os.makedirs(os.path.join(appd, "Frameworks", "Alamofire.framework"), exist_ok=True)
+os.makedirs(os.path.join(appd, "es.lproj"), exist_ok=True)
+os.makedirs(os.path.join(appd, "PlugIns", "Widget.appex"), exist_ok=True)
+info = {"CFBundleIdentifier": "com.reva.demo", "CFBundleName": "RevaDemo", "CFBundleShortVersionString": "1.4", "CFBundleVersion": "42", "CFBundleExecutable": "RevaDemo", "MinimumOSVersion": "15.0",
+        "CFBundleURLTypes": [{"CFBundleURLSchemes": ["revademo", "fb123456"]}], "NSCameraUsageDescription": "Escanear códigos", "NSLocationWhenInUseUsageDescription": "Tiendas cercanas",
+        "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True, "NSExceptionDomains": {"legacy.reva.test": {"NSExceptionAllowsInsecureHTTPLoads": True}}}, "UIBackgroundModes": ["location", "fetch"]}
+open(os.path.join(appd, "Info.plist"), "wb").write(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+prof = {"Name": "Reva Dev Profile", "AppIDName": "RevaDemo", "TeamName": "Reva Fixtures", "TeamIdentifier": ["ABCDE12345"], "ProvisionedDevices": ["0000-1111", "2222-3333"],
+        "Entitlements": {"application-identifier": "ABCDE12345.com.reva.demo", "get-task-allow": True, "aps-environment": "development"}}
+open(os.path.join(appd, "embedded.mobileprovision"), "wb").write(pkcs7(KEY, CRT, plistlib.dumps(prof)))
+ent = plistlib.dumps({"get-task-allow": True, "com.apple.security.application-groups": ["group.com.reva.demo"]})
+exe = open(os.path.join(ROOT, "App_arm64"), "rb").read() + bytes([0xfa, 0xde, 0x71, 0x71]) + struct.pack(">I", 8 + len(ent)) + ent
+open(os.path.join(appd, "RevaDemo"), "wb").write(exe)
+
+write("trace.strace", b"""1201  10:00:00.000001 execve("/usr/bin/revaapp", ["revaapp"], 0x7ffc /* 20 vars */) = 0
+1201  10:00:00.000100 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+1201  10:00:00.000200 openat(AT_FDCWD, "/home/u/.config/reva/token", O_RDONLY) = -1 ENOENT (No such file or directory)
+1201  10:00:00.000300 openat(AT_FDCWD, "/tmp/reva.log", O_WRONLY|O_CREAT|O_APPEND, 0644) = 4
+1201  10:00:00.000400 socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) = 5
+1201  10:00:00.000500 connect(5, {sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("93.184.216.34")}, 16) = 0
+1202  10:00:00.000600 execve("/bin/sh", ["sh", "-c", "id"], 0x55 /* 20 vars */) = 0
+1201  10:00:00.000700 unlinkat(AT_FDCWD, "/tmp/reva.lock", 0) = 0
+""")
+write("procmon.csv", "\ufeff\"Time of Day\",\"Process Name\",\"PID\",\"Operation\",\"Path\",\"Result\",\"Detail\"\n"
+      "\"10:00:00\",\"RevaDemo.exe\",\"4242\",\"RegSetValue\",\"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\RevaDemo\",\"SUCCESS\",\"Type: REG_SZ\"\n"
+      "\"10:00:01\",\"RevaDemo.exe\",\"4242\",\"CreateFile\",\"C:\\Users\\u\\AppData\\Roaming\\Reva\\cfg.json\",\"SUCCESS\",\"\"\n"
+      "\"10:00:02\",\"RevaDemo.exe\",\"4242\",\"TCP Connect\",\"desktop:50000 -> api.reva.test:https\",\"SUCCESS\",\"\"\n"
+      "\"10:00:03\",\"RevaDemo.exe\",\"4242\",\"Process Create\",\"C:\\Windows\\System32\\cmd.exe\",\"SUCCESS\",\"\"\n".encode("utf-8"))
+
+site = out("website")
+shutil.rmtree(site, ignore_errors=True)
+os.makedirs(os.path.join(site, "js"), exist_ok=True)
+open(os.path.join(site, "index.html"), "w").write("""<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.reva.test">
+<script src="https://cdn.reva.test/lib.js"></script>
+<script src="https://cdn2.reva.test/analytics.js" integrity="sha384-abc" crossorigin="anonymous"></script>
+<script src="js/app.js"></script>
+<script>window.API = 'https://api.reva.test/v3'; fetch('/api/session');</script>
+</head><body onload="init()">
+<form action="https://login.reva.test/auth" method="post"><input type="password" name="p"><input type="hidden" name="csrf" value="x"></form>
+<iframe src="https://ads.reva.test/frame"></iframe>
+<a href="https://docs.reva.test/help">ayuda</a>
+</body></html>""")
+open(os.path.join(site, "js", "app.js"), "w").write("axios.post('https://api.reva.test/v3/orders', {}); document.body.innerHTML = location.hash;\n")
+
+inst = out("install_demo")
+shutil.rmtree(inst, ignore_errors=True)
+for d in ["lib", "resources", "tools", "config"]:
+    os.makedirs(os.path.join(inst, d), exist_ok=True)
+shutil.copy(out("win_imports.exe"), os.path.join(inst, "RevaDemo.exe"))
+shutil.copy(out("ClrLoader.dll"), os.path.join(inst, "lib", "Helper.dll"))
+shutil.copy(os.path.join(ea, "resources", "app.asar"), os.path.join(inst, "resources", "app.asar"))
+shutil.copy(out("pyinstaller_app.elf"), os.path.join(inst, "tools", "sync-agent"))
+shutil.copy(out("go_hello.elf"), os.path.join(inst, "tools", "go-helper"))
+open(os.path.join(inst, "resources", "app-update.yml"), "w").write("provider: generic\nurl: https://updates.reva.test/\n")
+open(os.path.join(inst, "config", "settings.json"), "w").write('{"apiKey": "k-123", "endpoint": "https://api.reva.test"}')
+
 print("fixtures en", OUT)
 for f in sorted(os.listdir(OUT)):
     if os.path.isfile(out(f)):

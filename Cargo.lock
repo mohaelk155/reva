@@ -3047,10 +3047,15 @@ dependencies = [
 name = "reva-capture"
 version = "0.1.0"
 dependencies = [
+ "plist",
+ "quick-xml 0.37.5",
+ "regex",
  "reva-artifacts",
  "reva-core",
+ "reva-web",
  "serde",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
