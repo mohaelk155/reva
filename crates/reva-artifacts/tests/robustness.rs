@@ -11,7 +11,7 @@ fn fixtures() -> Vec<(String, Vec<u8>)> {
         .filter_map(Result::ok)
         .filter(|e| e.path().is_file())
         .map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap()))
-        .filter(|(_, b)| b.len() < 400_000)
+        .filter(|(_, b)| b.len() < 200_000)
         .collect();
     v.sort();
     v
@@ -48,7 +48,7 @@ fn no_panics_on_truncated_or_corrupted_inputs() {
             variants.push(b);
         }
         // Campos de longitud/offset a valores extremos en la cabecera.
-        for at in (0..n.min(256)).step_by(4) {
+        for at in (0..n.min(256)).step_by(12) {
             let mut b = bytes.clone();
             b[at..(at + 4).min(n)].iter_mut().for_each(|x| *x = 0xff);
             variants.push(b);

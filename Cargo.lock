@@ -2963,6 +2963,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "reva-android"
+version = "0.1.0"
+dependencies = [
+ "reva-artifacts",
+ "reva-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "reva-arch"
 version = "0.1.0"
 dependencies = [
