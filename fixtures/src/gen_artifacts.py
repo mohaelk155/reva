@@ -592,6 +592,76 @@ def dotnet_bundle():
     return bytes(host)
 write("dotnet_singlefile.exe", dotnet_bundle())
 
+# ---------------------------------------------------------------- Electron: app.asar + unpacked + add-on nativo + exe con fuses
+import shutil
+def asar_pack(files):
+    tree, data, off = {"files": {}}, b"", 0
+    for path, content, unpacked in files:
+        node = tree
+        parts = path.split("/")
+        for d in parts[:-1]:
+            node = node["files"].setdefault(d, {"files": {}})
+        e = {"size": len(content)}
+        if unpacked:
+            e["unpacked"] = True
+        else:
+            e["offset"] = str(off)
+            e["integrity"] = {"algorithm": "SHA256", "hash": hashlib.sha256(content).hexdigest(), "blockSize": 4194304, "blocks": [hashlib.sha256(content).hexdigest()]}
+            data += content
+            off += len(content)
+        node["files"][parts[-1]] = e
+    j = json.dumps(tree, separators=(",", ":")).encode()
+    jp = j + b"\0" * ((4 - len(j) % 4) % 4)
+    hp = struct.pack("<II", 4 + len(jp), len(j)) + jp
+    return struct.pack("<II", 4, len(hp)) + hp + data
+
+ea = out("electron_app")
+shutil.rmtree(ea, ignore_errors=True)
+os.makedirs(os.path.join(ea, "resources", "app.asar.unpacked", "native"), exist_ok=True)
+MAIN_JS = b"""const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const path = require('node:path');
+const { exec } = require('child_process');
+const Store = require('electron-store');
+function create() {
+  const win = new BrowserWindow({ webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, preload: path.join(__dirname, 'preload.js') } });
+  win.loadFile('index.html');
+  win.webContents.send('app:ready', 1);
+}
+ipcMain.handle('auth:login', async (e, user, pass) => fetch('https://api.reva-electron.test/v2/login', { method: 'POST' }));
+ipcMain.on('shell:open', (e, url) => shell.openExternal(url));
+ipcMain.handle('fs:read', (e, p) => require('fs').readFileSync(p, 'utf8'));
+app.whenReady().then(create);
+"""
+PRELOAD = b"""const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('api', { login: (u, p) => ipcRenderer.invoke('auth:login', u, p), open: (u) => ipcRenderer.send('shell:open', u), debug: () => ipcRenderer.invoke('dev:eval') });
+"""
+SERVER = b"""import express from 'express';
+import { readFile } from 'fs/promises';
+const app = express();
+app.get('/health', (req, res) => res.send('ok'));
+app.post('/api/v1/upload', (req, res) => res.json({}));
+router.delete('/api/v1/items/:id', del);
+const ws = 'wss://socket.reva-electron.test/live';
+"""
+RENDERER = b"""import { format } from './util.js';
+async function load() { const r = await axios.get('https://api.reva-electron.test/v2/items'); document.getElementById('x').innerHTML = r.data; eval(r.data.code); }
+const m = await import('./lazy.js');
+"""
+BUNDLE = b"!function(){var e=require('electron');fetch('/api/config')}();\n//# sourceMappingURL=bundle.min.js.map\n"
+SMAP = json.dumps({"version": 3, "file": "bundle.min.js", "sources": ["webpack:///src/index.ts", "webpack:///src/api/client.ts"], "sourcesContent": ["export const a = 1;", None], "mappings": "AAAA"}).encode()
+PKG = json.dumps({"name": "reva-electron-demo", "version": "2.1.0", "main": "main.js", "dependencies": {"electron-store": "^8.1.0", "express": "^4.19.0"}, "devDependencies": {"electron": "31.2.0"}}).encode()
+gcc_addon = tmp("addon.c", "int napi_register_module_v1(void *env, void *exports){ return 0; }\nint helper(int x){ return x * 2; }\n")
+addon = os.path.join(ea, "resources", "app.asar.unpacked", "native", "addon.node")
+run("gcc", "-shared", "-fPIC", "-O1", gcc_addon, "-o", addon)
+asar = asar_pack([("package.json", PKG, False), ("main.js", MAIN_JS, False), ("preload.js", PRELOAD, False), ("src/server.mjs", SERVER, False),
+                  ("src/renderer.js", RENDERER, False), ("dist/bundle.min.js", BUNDLE, False), ("dist/bundle.min.js.map", SMAP, False),
+                  ("node_modules/electron-store/package.json", b'{"name":"electron-store","version":"8.1.0"}', False),
+                  ("native/addon.node", open(addon, "rb").read(), True)])
+open(os.path.join(ea, "resources", "app.asar"), "wb").write(asar)
+exe = b"MZ" + b"\0" * 1024 + b"Chrome/126.0.6478.127 Electron/31.2.0 Safari/537.36\0" + b"dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX" + bytes([1, 8]) + b"10110r00" + b"\0" * (1 << 20)
+open(os.path.join(ea, "RevaDemo.exe"), "wb").write(exe)
+
 print("fixtures en", OUT)
 for f in sorted(os.listdir(OUT)):
-    print(f"  {f:32} {os.path.getsize(out(f)):>9}")
+    if os.path.isfile(out(f)):
+        print(f"  {f:32} {os.path.getsize(out(f)):>9}")

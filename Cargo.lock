@@ -3019,6 +3019,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "reva-capture"
+version = "0.1.0"
+dependencies = [
+ "reva-artifacts",
+ "reva-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "reva-cli"
 version = "0.1.0"
 dependencies = [
@@ -3152,6 +3162,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "reva-firmware"
+version = "0.1.0"
+dependencies = [
+ "reva-artifacts",
+ "reva-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "reva-graph"
 version = "0.1.0"
 dependencies = [
@@ -3167,6 +3187,18 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "reva-web"
+version = "0.1.0"
+dependencies = [
+ "goblin",
+ "regex",
+ "reva-artifacts",
+ "reva-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
