@@ -36,13 +36,14 @@ pub fn functions(_img: &MachO, a: &Analysis, filter: Option<&str>, json: bool) -
         return print_json(&fs);
     }
     outln!(
-        "{:>14}  {:>7} {:>5} {:>4}  {:<15} {:>7}  nombre",
-        "inicio",
-        "tamaño",
+        "{:>14}  {:>7} {:>5} {:>4}  {:<15} {:>7}  {}",
+        reva_core::i18n::tr("inicio", "start"),
+        reva_core::i18n::tr("tamaño", "size"),
         "insn",
-        "blq",
-        "origen",
-        "llamant"
+        reva_core::i18n::tr("blq", "blk"),
+        reva_core::i18n::tr("origen", "source"),
+        reva_core::i18n::tr("llamant", "callers"),
+        reva_core::i18n::tr("nombre", "name")
     );
     for f in &fs {
         let callers = a
@@ -435,7 +436,7 @@ pub fn export(
     std::io::Write::flush(&mut w).map_err(|e| e.to_string())?;
     let roots = doc.functions.iter().filter(|f| f.depth == 0).count();
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-    eprintln!(
+    errln!(
         "exportado {} → {}  ({} raíz + {} dependencias, {} strings, {} imports, {:.1} KB)",
         opts.selection.describe(),
         path.display(),
@@ -466,13 +467,11 @@ pub fn audit(
             stage,
         } = e
         {
-            eprintln!(
-                "  [{number:>2}/14] {:<32} {findings:>3} hallazgos  {elapsed_ms:>7.1} ms",
-                stage.title()
-            );
+            let title = reva_audit::catalog().localize(stage.title());
+            errln!("  [{number:>2}/14] {title:<32} {findings:>3} hallazgos  {elapsed_ms:>7.1} ms");
         }
     };
-    eprintln!("ANALIZANDO: {file_name}");
+    errln!("ANALIZANDO: {file_name}");
     let report = reva_audit::run(img, objc, a, file_name, &on);
     match format {
         None => {
@@ -513,7 +512,7 @@ pub fn audit(
             let mut w = std::io::BufWriter::new(file);
             reva_audit::report::render(&report, f, &mut w).map_err(|e| e.to_string())?;
             std::io::Write::flush(&mut w).map_err(|e| e.to_string())?;
-            eprintln!(
+            errln!(
                 "informe → {} ({} hallazgos, dificultad {:.1}/10)",
                 path.display(),
                 report.findings().count(),

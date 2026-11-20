@@ -38,7 +38,48 @@ impl Format {
 }
 
 /// Escribe `doc` en el formato pedido.
+/// Frases de la exportación en inglés (`--lang en`).
+const EXPORT_EN: &[(&str, &str)] = &[
+    ("exportación de análisis", "analysis export"),
+    ("AVISO: exportación truncada por el límite de funciones", "WARNING: export truncated by the function limit"),
+    ("Exportación truncada por el límite de funciones", "Export truncated by the function limit"),
+    ("Strings referenciadas", "Referenced strings"),
+    ("Clases referenciadas", "Referenced classes"),
+    ("implementador único", "unique implementor"),
+    ("dependencia nivel", "dependency level"),
+    ("dependencias", "dependencies"),
+    ("en el binario", "in the binary"),
+    ("cobertura", "coverage"),
+    ("nivel(es)", "level(s)"),
+    ("Selección", "Selection"),
+    ("Funciones", "Functions"),
+    ("Función", "Function"),
+    ("Dirección", "Address"),
+    ("dirección", "address"),
+    ("Tamaño", "Size"),
+    ("tamaño", "size"),
+    ("Categoría", "Category"),
+    ("Valor", "Value"),
+    ("Usada en", "Used in"),
+    ("Llegó desde", "Reached from"),
+    ("Nivel", "Level"),
+    ("Clases", "Classes"),
+    ("raíz", "root"),
+    ("(de ", "(of "),
+    ("lang=\"es\"", "lang=\"en\""),
+];
+
 pub fn render(doc: &ExportDoc, format: Format, w: &mut dyn Write) -> io::Result<()> {
+    if reva_core::i18n::is_en() && !matches!(format, Format::Json) {
+        let mut buf: Vec<u8> = Vec::new();
+        render_es(doc, format, &mut buf)?;
+        let text = String::from_utf8_lossy(&buf);
+        return w.write_all(reva_core::i18n::replace_phrases(&text, EXPORT_EN).as_bytes());
+    }
+    render_es(doc, format, w)
+}
+
+fn render_es(doc: &ExportDoc, format: Format, w: &mut dyn Write) -> io::Result<()> {
     match format {
         Format::Txt => txt(doc, w),
         Format::Markdown => markdown(doc, w),

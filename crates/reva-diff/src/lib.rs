@@ -1049,7 +1049,45 @@ fn esc(s: &str) -> String {
 }
 
 /// Informe en Markdown (`md`), HTML autocontenido (`html`), JSON (`json`) o texto (`txt`).
+/// Frases del informe de diff en inglés (`--lang en`).
+const DIFF_EN: &[(&str, &str)] = &[
+    ("Funciones modificadas", "Changed functions"),
+    ("Funciones nuevas / eliminadas", "Added / removed functions"),
+    ("Funciones nuevas", "Added functions"),
+    ("Funciones eliminadas", "Removed functions"),
+    ("Clases y métodos", "Classes and methods"),
+    ("Claves, constantes y secretos", "Keys, constants and secrets"),
+    ("Claves/constantes cambiadas", "Changed keys/constants"),
+    ("Claves y constantes", "Keys and constants"),
+    ("Strings nuevas", "Added strings"),
+    ("Strings eliminadas", "Removed strings"),
+    ("Parecido del código", "Code similarity"),
+    ("Emparejada por", "Matched by"),
+    ("Emparejado", "Matching"),
+    ("Parecido", "Similarity"),
+    ("parecido", "similarity"),
+    ("idénticas", "identical"),
+    ("Idénticas", "Identical"),
+    ("modificadas", "changed"),
+    ("Modificadas", "Changed"),
+    ("nuevas", "added"),
+    ("Nuevas", "Added"),
+    ("eliminadas", "removed"),
+    ("Eliminadas", "Removed"),
+    ("Funciones", "Functions"),
+    ("Función", "Function"),
+    ("Clases", "Classes"),
+    ("cambios", "changes"),
+    ("<th>Por</th>", "<th>By</th>"),
+    ("lang=\"es\"", "lang=\"en\""),
+];
+
 pub fn render(r: &DiffResult, format: &str) -> Result<String, String> {
+    let out = render_es(r, format)?;
+    Ok(if reva_core::i18n::is_en() && format != "json" { reva_core::i18n::replace_phrases(&out, DIFF_EN) } else { out })
+}
+
+fn render_es(r: &DiffResult, format: &str) -> Result<String, String> {
     let s = &r.summary;
     let head = format!(
         "{} → {}\nFunciones: {} → {} · idénticas {} · modificadas {} · nuevas {} · eliminadas {} · parecido {:.1}%\nStrings: +{} −{} · Clases: +{} −{} ~{} · Claves/constantes cambiadas: {} · {:.0} ms",

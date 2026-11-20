@@ -5,6 +5,8 @@
 //! Lo que no puede interpretar lo registra como [`Diagnostic`] y sigue,
 //! para que un binario ofuscado o corrupto se pueda analizar igualmente.
 
+pub mod i18n;
+
 use serde::Serialize;
 use std::fmt;
 

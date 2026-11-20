@@ -37,9 +37,15 @@ use std::process::ExitCode;
 
 /// `println!` que termina en silencio si la salida se cierra (`reva … | head`).
 macro_rules! outln {
+    () => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout().lock());
+    }};
     ($($t:tt)*) => {{
         use std::io::Write as _;
-        if let Err(e) = writeln!(std::io::stdout().lock(), $($t)*) {
+        let line = format!($($t)*);
+        let line = $crate::i18n_en::out().localize(&line);
+        if let Err(e) = writeln!(std::io::stdout().lock(), "{line}") {
             if e.kind() == std::io::ErrorKind::BrokenPipe {
                 std::process::exit(0);
             }
@@ -47,8 +53,20 @@ macro_rules! outln {
     }};
 }
 
+/// `eprintln!` con la traducción de la salida (`--lang en`).
+macro_rules! errln {
+    () => {{
+        eprintln!();
+    }};
+    ($($t:tt)*) => {{
+        let line = format!($($t)*);
+        eprintln!("{}", $crate::i18n_en::out().localize(&line));
+    }};
+}
+
 // Después de la macro para que el módulo pueda usar `outln!`.
 mod analysis;
+mod i18n_en;
 mod mcp;
 mod python;
 
@@ -56,9 +74,12 @@ mod python;
 #[command(
     name = "reva",
     version,
-    about = "Reva — análisis estático de binarios (Mach-O)"
+    about = "Reva — análisis estático de binarios (Mach-O, ELF, PE)"
 )]
 struct Cli {
+    /// Idioma de la salida: es (por defecto) o en. También REVA_LANG.
+    #[arg(long, global = true, value_name = "es|en")]
+    lang: Option<String>,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -300,12 +321,40 @@ enum Cmd {
     },
 }
 
+/// Idioma pedido en la línea de órdenes (`--lang en`, `--lang=en`) o `REVA_LANG`.
+fn lang_from_args() -> reva_core::i18n::Lang {
+    let args: Vec<String> = std::env::args().collect();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--lang" {
+            if let Some(l) = it.next().and_then(|v| reva_core::i18n::Lang::parse(v)) {
+                return l;
+            }
+        } else if let Some(v) = a.strip_prefix("--lang=") {
+            if let Some(l) = reva_core::i18n::Lang::parse(v) {
+                return l;
+            }
+        }
+    }
+    reva_core::i18n::Lang::from_env()
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    use clap::{CommandFactory, FromArgMatches};
+    let lang = lang_from_args();
+    reva_core::i18n::set_global(lang);
+    let mut cmd = Cli::command();
+    if lang == reva_core::i18n::Lang::En {
+        cmd = i18n_en::localize_help(cmd, &[]);
+    }
+    let cli = match Cli::from_arg_matches(&cmd.get_matches()) {
+        Ok(c) => c,
+        Err(e) => e.exit(),
+    };
     match run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("reva: {e}");
+            errln!("reva: {e}");
             ExitCode::FAILURE
         }
     }
@@ -1222,7 +1271,7 @@ fn diff_cmd(
     match output {
         Some(p) if p.as_os_str() != "-" => {
             std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
-            eprintln!(
+            errln!(
                 "diff → {} ({:.0} ms)",
                 p.display(),
                 t0.elapsed().as_secs_f64() * 1000.0
@@ -1260,7 +1309,7 @@ fn emu_cmd(
         if g("ok").as_bool() == Some(true) {
             "OK"
         } else {
-            "PARADA"
+            reva_core::i18n::tr("PARADA", "STOPPED")
         },
         g("steps"),
         g("ms").as_f64().unwrap_or(0.0)

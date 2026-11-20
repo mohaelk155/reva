@@ -57,11 +57,11 @@ pub fn repl(file: &Path, arch: Option<&str>, code: Option<&str>) -> R<()> {
             None => Ok(()),
         };
     }
-    eprintln!(
+    errln!(
         "Reva · Python {} ({}) · {}",
         host.version, host.python, s.file_name
     );
-    eprintln!("Módulos cargados: reva, idc, idautils, idaapi. Bloques: línea vacía para terminar. Ctrl+D para salir.");
+    errln!("Módulos cargados: reva, idc, idautils, idaapi. Bloques: línea vacía para terminar. Ctrl+D para salir.");
     let stdin = std::io::stdin();
     let mut buf = String::new();
     loop {
@@ -73,7 +73,7 @@ pub fn repl(file: &Path, arch: Option<&str>, code: Option<&str>) -> R<()> {
             .map_err(|e| e.to_string())?
             == 0
         {
-            eprintln!();
+            errln!();
             return Ok(());
         }
         let trimmed = line.trim_end();

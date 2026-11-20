@@ -3,6 +3,7 @@
 //! estilos incluye reglas de impresión.)
 
 use crate::{AuditReport, Cell, Finding, Severity, Table};
+use reva_core::i18n::tr;
 use std::io::{self, Write};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,40 +98,46 @@ fn md_table(t: &Table, w: &mut dyn Write) -> io::Result<()> {
         )?;
     }
     if t.rows.len() > 300 {
-        writeln!(w, "\n_… {} filas más (ver JSON)_", t.rows.len() - 300)?;
+        writeln!(w, "\n_… {} {}_", t.rows.len() - 300, tr("filas más (ver JSON)", "more rows (see JSON)"))?;
     }
     Ok(())
 }
 
 fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
-    writeln!(w, "# Informe de análisis · {}\n", r.file)?;
+    writeln!(w, "# {} · {}\n", tr("Informe de análisis", "Analysis report"), r.file)?;
     writeln!(
         w,
-        "{} · {} · {} · {} hallazgos · {:.0} ms\n",
+        "{} · {} · {} · {} {} · {:.0} ms\n",
         r.tool,
         r.arch,
         r.file_type,
         r.findings().count(),
+        tr("hallazgos", "findings"),
         r.total_ms
     )?;
-    writeln!(w, "## Resumen ejecutivo\n")?;
+    writeln!(w, "## {}\n", tr("Resumen ejecutivo", "Executive summary"))?;
     for s in &r.summary {
         writeln!(w, "- {s}")?;
     }
     writeln!(
         w,
-        "\n## Puntuación de dificultad de análisis: **{:.1}/10**\n",
+        "\n## {}: **{:.1}/10**\n",
+        tr("Puntuación de dificultad de análisis", "Analysis difficulty score"),
         r.score.value
     )?;
     if r.score.reasons.is_empty() {
-        writeln!(w, "Sin protecciones relevantes.")?;
+        writeln!(w, "{}", tr("Sin protecciones relevantes.", "No relevant protections."))?;
     }
     for (why, pts) in &r.score.reasons {
         writeln!(w, "- +{pts:.1} {why}")?;
     }
     writeln!(
         w,
-        "\n## Etapas\n\n| # | Etapa | Hallazgos | Tiempo |\n|---:|---|---:|---:|"
+        "\n## {}\n\n| # | {} | {} | {} |\n|---:|---|---:|---:|",
+        tr("Etapas", "Stages"),
+        tr("Etapa", "Stage"),
+        tr("Hallazgos", "Findings"),
+        tr("Tiempo", "Time")
     )?;
     for s in &r.stages {
         writeln!(
@@ -159,8 +166,10 @@ fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
             writeln!(w, "\n### {} {} \n", sev_icon(f.severity), md_esc(&f.title))?;
             writeln!(
                 w,
-                "_Gravedad {} · confianza {}{}_\n",
+                "_{} {} · {} {}{}_\n",
+                tr("Gravedad", "Severity"),
                 f.severity.label(),
+                tr("confianza", "confidence"),
                 f.confidence.label(),
                 f.address
                     .map(|a| format!(" · `{a:#x}`"))
@@ -177,7 +186,7 @@ fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
                 }
             }
             if let Some(u) = &f.undo {
-                writeln!(w, "\n> **Cómo deshacerlo / rodearlo:** {u}")?;
+                writeln!(w, "\n> **{}:** {u}", tr("Cómo deshacerlo / rodearlo", "How to undo / bypass it"))?;
             }
         }
         for t in &s.tables {
@@ -192,20 +201,22 @@ fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
 fn txt(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
     writeln!(
         w,
-        "INFORME · {} ({} · {}) · {:.0} ms",
+        "{} · {} ({} · {}) · {:.0} ms",
+        tr("INFORME", "REPORT"),
         r.file, r.arch, r.file_type, r.total_ms
     )?;
-    writeln!(w, "Dificultad de análisis: {:.1}/10", r.score.value)?;
+    writeln!(w, "{}: {:.1}/10", tr("Dificultad de análisis", "Analysis difficulty"), r.score.value)?;
     for s in &r.summary {
         writeln!(w, "  • {s}")?;
     }
     for s in &r.stages {
         writeln!(
             w,
-            "\n[{:>2}] {} — {} hallazgos ({:.1} ms)",
+            "\n[{:>2}] {} — {} {} ({:.1} ms)",
             s.number,
             s.title,
             s.findings.len(),
+            tr("hallazgos", "findings"),
             s.elapsed_ms
         )?;
         for (k, v) in &s.facts {
@@ -296,12 +307,13 @@ fn html_table(t: &Table, w: &mut dyn Write) -> io::Result<()> {
 }
 
 fn html(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
-    writeln!(w, "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Informe · {}</title><style>{CSS}</style></head><body><main>", esc(&r.file))?;
-    writeln!(w, "<h1>Informe de análisis · {}</h1><div class=\"meta\">{} · {} · {} · {} hallazgos · {:.0} ms</div>", esc(&r.file), esc(&r.tool), esc(&r.arch), esc(&r.file_type), r.findings().count(), r.total_ms)?;
-    writeln!(w, "<div class=\"score\"><div class=\"big\">{:.1}<span class=\"meta\">/10</span></div><div><b>Dificultad de análisis</b><div class=\"meta\">{}</div></div></div>", r.score.value, esc(&if r.score.reasons.is_empty() { "Sin protecciones relevantes".into() } else { r.score.reasons.iter().map(|(w, p)| format!("+{p:.1} {w}")).collect::<Vec<_>>().join(" · ") }))?;
+    writeln!(w, "<!DOCTYPE html><html lang=\"{}\"><head><meta charset=\"utf-8\"><title>{} · {}</title><style>{CSS}</style></head><body><main>", reva_core::i18n::current().code(), tr("Informe", "Report"), esc(&r.file))?;
+    writeln!(w, "<h1>{} · {}</h1><div class=\"meta\">{} · {} · {} · {} {} · {:.0} ms</div>", tr("Informe de análisis", "Analysis report"), esc(&r.file), esc(&r.tool), esc(&r.arch), esc(&r.file_type), r.findings().count(), tr("hallazgos", "findings"), r.total_ms)?;
+    writeln!(w, "<div class=\"score\"><div class=\"big\">{:.1}<span class=\"meta\">/10</span></div><div><b>{}</b><div class=\"meta\">{}</div></div></div>", r.score.value, tr("Dificultad de análisis", "Analysis difficulty"), esc(&if r.score.reasons.is_empty() { tr("Sin protecciones relevantes", "No relevant protections").to_string() } else { r.score.reasons.iter().map(|(w, p)| format!("+{p:.1} {w}")).collect::<Vec<_>>().join(" · ") }))?;
     writeln!(
         w,
-        "<h2>Resumen ejecutivo</h2><ul class=\"sum\">{}</ul>",
+        "<h2>{}</h2><ul class=\"sum\">{}</ul>",
+        tr("Resumen ejecutivo", "Executive summary"),
         r.summary
             .iter()
             .map(|s| format!("<li>{}</li>", esc(s)))
@@ -353,9 +365,11 @@ fn html(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
             };
             writeln!(
                 w,
-                "<div class=\"f {cls}\"><h4>{}</h4><span class=\"tag\">gravedad {}</span><span class=\"tag\">confianza {}</span>{}<div>{}</div>",
+                "<div class=\"f {cls}\"><h4>{}</h4><span class=\"tag\">{} {}</span><span class=\"tag\">{} {}</span>{}<div>{}</div>",
                 esc(&f.title),
+                tr("gravedad", "severity"),
                 f.severity.label(),
+                tr("confianza", "confidence"),
                 f.confidence.label(),
                 f.address.map(|a| format!("<span class=\"tag mono\">{a:#x}</span>")).unwrap_or_default(),
                 esc(&f.detail)
@@ -379,7 +393,8 @@ fn html(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
             if let Some(u) = &f.undo {
                 writeln!(
                     w,
-                    "<div class=\"undo\"><b>Cómo deshacerlo / rodearlo:</b> {}</div>",
+                    "<div class=\"undo\"><b>{}:</b> {}</div>",
+                    tr("Cómo deshacerlo / rodearlo", "How to undo / bypass it"),
                     esc(u)
                 )?;
             }
