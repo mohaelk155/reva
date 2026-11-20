@@ -1,0 +1,19 @@
+[package]
+name = "reva-inspect"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Agregador de formatos: detección e inspección de ficheros y carpetas (artefactos, .NET, Android, web, firmware, capturas)"
+
+[dependencies]
+reva-core = { workspace = true }
+reva-artifacts = { workspace = true }
+reva-dotnet = { workspace = true }
+reva-android = { workspace = true }
+reva-web = { workspace = true }
+reva-firmware = { workspace = true }
+reva-capture = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

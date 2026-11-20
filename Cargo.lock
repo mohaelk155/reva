@@ -3213,6 +3213,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "reva-insight"
+version = "0.1.0"
+
+[[package]]
+name = "reva-inspect"
+version = "0.1.0"
+dependencies = [
+ "reva-android",
+ "reva-artifacts",
+ "reva-capture",
+ "reva-core",
+ "reva-dotnet",
+ "reva-firmware",
+ "reva-web",
+ "serde_json",
+]
+
+[[package]]
 name = "reva-macho"
 version = "0.1.0"
 dependencies = [
@@ -3222,6 +3240,10 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "reva-mcp"
+version = "0.1.0"
 
 [[package]]
 name = "reva-web"

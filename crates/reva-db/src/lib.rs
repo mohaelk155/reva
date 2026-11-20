@@ -77,7 +77,10 @@ impl Db {
              CREATE TABLE IF NOT EXISTS comments (sha256 TEXT NOT NULL, arch TEXT NOT NULL, addr INTEGER NOT NULL, text TEXT NOT NULL,
                  updated INTEGER, PRIMARY KEY (sha256, arch, addr));
              CREATE TABLE IF NOT EXISTS notes (sha256 TEXT NOT NULL, arch TEXT NOT NULL, text TEXT NOT NULL, updated INTEGER,
-                 PRIMARY KEY (sha256, arch));",
+                 PRIMARY KEY (sha256, arch));
+             CREATE TABLE IF NOT EXISTS evidence (evidence_id TEXT PRIMARY KEY, sha256 TEXT NOT NULL, arch TEXT NOT NULL,
+                 operation TEXT NOT NULL, created INTEGER, json TEXT NOT NULL);
+             CREATE INDEX IF NOT EXISTS evidence_by_bin ON evidence (sha256, arch, created);",
         )
         .map_err(e)?;
         Ok(Db {
@@ -209,6 +212,36 @@ impl Db {
         Ok(())
     }
 
+    /// Guarda una evidencia (idempotente: el id es el digest canónico).
+    pub fn save_evidence(&self, k: &Key, evidence_id: &str, operation: &str, json: &str) -> R<()> {
+        self.c()?
+            .execute(
+                "INSERT INTO evidence (evidence_id, sha256, arch, operation, created, json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT (evidence_id) DO NOTHING",
+                params![evidence_id, k.sha256, k.arch, operation, Db::now(), json],
+            )
+            .map_err(e)?;
+        Ok(())
+    }
+
+    /// Evidencias de un binario (más recientes primero): (id, operación, json).
+    pub fn evidence(&self, k: &Key, limit: usize) -> R<Vec<(String, String, String)>> {
+        let c = self.c()?;
+        let mut st = c
+            .prepare("SELECT evidence_id, operation, json FROM evidence WHERE sha256 = ?1 AND arch = ?2 ORDER BY created DESC, evidence_id LIMIT ?3")
+            .map_err(e)?;
+        let rows = st.query_map(params![k.sha256, k.arch, limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(e)
+    }
+
+    /// Una evidencia por id.
+    pub fn evidence_by_id(&self, id: &str) -> R<Option<String>> {
+        self.c()?
+            .query_row("SELECT json FROM evidence WHERE evidence_id = ?1", params![id], |r| r.get(0))
+            .optional()
+            .map_err(e)
+    }
+
     /// Binarios recientes: (nombre, ruta, sha256, arch, nº nombres, nº comentarios).
     pub fn recent(&self, limit: usize) -> R<Vec<Recent>> {
         let c = self.c()?;
@@ -240,6 +273,19 @@ impl Db {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn evidence_roundtrip() {
+        let d = std::env::temp_dir().join(format!("reva-ev-{}.db", std::process::id()));
+        let db = Db::open(&d).unwrap();
+        let k = Key { sha256: "ab".into(), arch: "arm64".into() };
+        db.save_evidence(&k, "ev_1", "op", "{}").unwrap();
+        db.save_evidence(&k, "ev_1", "op", "{}").unwrap();
+        assert_eq!(db.evidence(&k, 10).unwrap().len(), 1);
+        assert_eq!(db.evidence_by_id("ev_1").unwrap().as_deref(), Some("{}"));
+        drop(db);
+        let _ = std::fs::remove_file(&d);
+    }
 
     #[test]
     fn roundtrip_names_comments_notes() {

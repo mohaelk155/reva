@@ -11,6 +11,9 @@ members = [
     "crates/reva-web",
     "crates/reva-firmware",
     "crates/reva-capture",
+    "crates/reva-inspect",
+    "crates/reva-insight",
+    "crates/reva-mcp",
     "crates/reva-arch",
     "crates/reva-analysis",
     "crates/reva-export",
@@ -35,6 +38,9 @@ default-members = [
     "crates/reva-web",
     "crates/reva-firmware",
     "crates/reva-capture",
+    "crates/reva-inspect",
+    "crates/reva-insight",
+    "crates/reva-mcp",
     "crates/reva-arch",
     "crates/reva-analysis",
     "crates/reva-export",
@@ -72,6 +78,9 @@ reva-diff = { path = "crates/reva-diff" }
 reva-db = { path = "crates/reva-db" }
 reva-emu = { path = "crates/reva-emu" }
 reva-decomp = { path = "crates/reva-decomp" }
+reva-inspect = { path = "crates/reva-inspect" }
+reva-insight = { path = "crates/reva-insight" }
+reva-mcp = { path = "crates/reva-mcp" }
 reva-web = { path = "crates/reva-web" }
 reva-firmware = { path = "crates/reva-firmware" }
 reva-capture = { path = "crates/reva-capture" }
