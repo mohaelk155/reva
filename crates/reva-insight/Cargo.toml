@@ -3,3 +3,19 @@ name = "reva-insight"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Grafos de llamadas, trazas (rutas, features, valores, acciones de UI), comparación de funciones/artefactos y proveedores externos"
+
+[dependencies]
+reva-core = { workspace = true }
+reva-macho = { workspace = true }
+reva-analysis = { workspace = true }
+reva-engine = { workspace = true }
+reva-diff = { workspace = true }
+reva-emu = { workspace = true }
+reva-artifacts = { workspace = true }
+reva-inspect = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

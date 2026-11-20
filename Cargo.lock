@@ -3215,6 +3215,18 @@ dependencies = [
 [[package]]
 name = "reva-insight"
 version = "0.1.0"
+dependencies = [
+ "reva-analysis",
+ "reva-artifacts",
+ "reva-core",
+ "reva-diff",
+ "reva-emu",
+ "reva-engine",
+ "reva-inspect",
+ "reva-macho",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "reva-inspect"
