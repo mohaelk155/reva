@@ -1,0 +1,4 @@
+"""Compatibilidad con ``ida_idaapi``."""
+BADADDR = 0xFFFFFFFFFFFFFFFF
+BADADDR32 = 0xFFFFFFFF
+BADADDR64 = BADADDR

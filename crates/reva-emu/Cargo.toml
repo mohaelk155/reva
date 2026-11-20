@@ -1,0 +1,16 @@
+[package]
+name = "reva-emu"
+description = "Emulador ARM64 en Rust puro para ejecutar funciones aisladas (descifrado de strings, etc.)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-analysis.workspace = true
+reva-arch.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

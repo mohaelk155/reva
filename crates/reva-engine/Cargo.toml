@@ -1,0 +1,22 @@
+[package]
+name = "reva-engine"
+description = "Sesión de análisis, API de consulta (RPC) y scripting Python compatible con IDAPython"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-arch.workspace = true
+reva-analysis.workspace = true
+reva-audit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+self_cell = "1"
+reva-db.workspace = true
+reva-emu.workspace = true
+reva-decomp.workspace = true
+
+[lints]
+workspace = true

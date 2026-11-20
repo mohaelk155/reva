@@ -1,0 +1,12 @@
+[package]
+name = "reva-core"
+description = "Modelos y tipos comunes de Reva (independientes del formato)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

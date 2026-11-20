@@ -1,0 +1,2098 @@
+{
+  "tool": "Reva 0.1.0",
+  "binary": {
+    "file": "App_arm64",
+    "arch": "arm64",
+    "filetype": "MH_EXECUTE",
+    "uuid": "4C4C441A-5555-3144-A185-9508837E3CA2",
+    "platform": "iOS 15.0",
+    "install_name": null,
+    "functions_total": 15,
+    "coverage_percent": 100.0
+  },
+  "selection": {
+    "kind": "class",
+    "value": "AuthGateViewController"
+  },
+  "depth": 2,
+  "roots": [
+    4294984112,
+    4294984188,
+    4294984320,
+    4294984388
+  ],
+  "truncated": false,
+  "functions": [
+    {
+      "address": 4294984112,
+      "end": 4294984188,
+      "name": "-[AuthGateViewController initWithUnlockHandler:]",
+      "depth": 0,
+      "size": 76,
+      "insn_count": 19,
+      "blocks": 3,
+      "source": "symbol",
+      "flags": [],
+      "callers": [
+        {
+          "address": 4294984416,
+          "name": "_main+0x28",
+          "site": 4294984456,
+          "kind": "msgSend",
+          "included": false,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294984880,
+          "name": "_objc_msgSendSuper2",
+          "site": 4294984880,
+          "kind": "import",
+          "included": false,
+          "external": true
+        }
+      ],
+      "strings": [],
+      "data": [
+        {
+          "address": 4295017032,
+          "name": "superRef_AuthGateViewController",
+          "section": "__DATA,__objc_superrefs",
+          "value": "class AuthGateViewController",
+          "access": "read",
+          "sites": [
+            4294984136
+          ]
+        },
+        {
+          "address": 4295017040,
+          "name": "selRef_init",
+          "section": "__DATA,__objc_selrefs",
+          "value": "sel \"init\"",
+          "access": "read",
+          "sites": [
+            4294984148
+          ]
+        }
+      ],
+      "msgsends": [
+        {
+          "site": 4294984156,
+          "label": "-[super(NSObject) init]",
+          "imp": null,
+          "unique": false
+        }
+      ],
+      "ivars": [
+        [
+          4294984164,
+          "self->_handler  [AuthGateViewController]  (escritura)"
+        ],
+        [
+          4294984168,
+          "self->_attempts  [AuthGateViewController]  (escritura)"
+        ]
+      ],
+      "lines": [
+        {
+          "addr": 4294984112,
+          "word": 3506488319,
+          "label": "-[AuthGateViewController initWithUnlockHandler:]",
+          "mnemonic": "sub",
+          "operands": "sp, sp, #0x30"
+        },
+        {
+          "addr": 4294984116,
+          "word": 2835435508,
+          "mnemonic": "stp",
+          "operands": "x20, x19, [sp, #0x10]"
+        },
+        {
+          "addr": 4294984120,
+          "word": 2835512317,
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #0x20]"
+        },
+        {
+          "addr": 4294984124,
+          "word": 2432730109,
+          "mnemonic": "add",
+          "operands": "x29, sp, #0x20"
+        },
+        {
+          "addr": 4294984128,
+          "word": 2852258803,
+          "mnemonic": "mov",
+          "operands": "x19, x2"
+        },
+        {
+          "addr": 4294984132,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984136,
+          "word": 1476658184,
+          "mnemonic": "ldr",
+          "operands": "x8, 0x10000c248",
+          "comment": "superRef_AuthGateViewController"
+        },
+        {
+          "addr": 4294984140,
+          "word": 2835358688,
+          "mnemonic": "stp",
+          "operands": "x0, x8, [sp]"
+        },
+        {
+          "addr": 4294984144,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984148,
+          "word": 1476658145,
+          "mnemonic": "ldr",
+          "operands": "x1, 0x10000c250",
+          "comment": "selRef_init  (sel \"init\")"
+        },
+        {
+          "addr": 4294984152,
+          "word": 2432697312,
+          "mnemonic": "mov",
+          "operands": "x0, sp"
+        },
+        {
+          "addr": 4294984156,
+          "word": 2483028149,
+          "mnemonic": "bl",
+          "operands": "_objc_msgSendSuper2",
+          "comment": "-[super(NSObject) init]",
+          "target": 4294984880
+        },
+        {
+          "addr": 4294984160,
+          "word": 3019898976,
+          "mnemonic": "cbz",
+          "operands": "x0, loc_1000041EC",
+          "target": 4294984172
+        },
+        {
+          "addr": 4294984164,
+          "word": 4177528851,
+          "label": "loc_1000041E4",
+          "mnemonic": "str",
+          "operands": "x19, [x0, #0x10]",
+          "comment": "self->_handler  [AuthGateViewController]  (escritura)"
+        },
+        {
+          "addr": 4294984168,
+          "word": 3103787039,
+          "mnemonic": "str",
+          "operands": "wzr, [x0, #0x8]",
+          "comment": "self->_attempts  [AuthGateViewController]  (escritura)"
+        },
+        {
+          "addr": 4294984172,
+          "word": 2839706621,
+          "label": "loc_1000041EC",
+          "mnemonic": "ldp",
+          "operands": "x29, x30, [sp, #0x20]"
+        },
+        {
+          "addr": 4294984176,
+          "word": 2839629812,
+          "mnemonic": "ldp",
+          "operands": "x20, x19, [sp, #0x10]"
+        },
+        {
+          "addr": 4294984180,
+          "word": 2432746495,
+          "mnemonic": "add",
+          "operands": "sp, sp, #0x30"
+        },
+        {
+          "addr": 4294984184,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    },
+    {
+      "address": 4294984188,
+      "end": 4294984320,
+      "name": "-[AuthGateViewController beginInitialValidation]",
+      "depth": 0,
+      "size": 132,
+      "insn_count": 33,
+      "blocks": 3,
+      "source": "symbol",
+      "flags": [],
+      "callers": [
+        {
+          "address": 4294984416,
+          "name": "_main+0x34",
+          "site": 4294984468,
+          "kind": "msgSend",
+          "included": false,
+          "external": false
+        },
+        {
+          "address": 4294984508,
+          "name": "_call_via_selector_stubs+0x4",
+          "site": 4294984512,
+          "kind": "msgSend",
+          "included": false,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294983700,
+          "name": "_classify",
+          "site": 4294983700,
+          "kind": "call",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294983956,
+          "name": "+[NetworkClient shared]",
+          "site": 4294983956,
+          "kind": "call",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294984004,
+          "name": "-[NetworkClient sendRequest:]",
+          "site": 4294984004,
+          "kind": "call",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294984068,
+          "name": "-[NetworkClient fetchConfig]",
+          "site": 4294984068,
+          "kind": "call",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294984320,
+          "name": "-[AuthGateViewController validate:]",
+          "site": 4294984320,
+          "kind": "call",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294984388,
+          "name": "-[AuthGateViewController lockOut]",
+          "site": 4294984388,
+          "kind": "call",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294984892,
+          "name": "_objc_msgSend",
+          "site": 4294984892,
+          "kind": "import",
+          "included": false,
+          "external": true
+        }
+      ],
+      "strings": [
+        {
+          "address": 4294985093,
+          "value": "/session",
+          "category": "path",
+          "kind": "cstring",
+          "sites": [
+            4294984236
+          ]
+        }
+      ],
+      "data": [
+        {
+          "address": 4295017048,
+          "name": "selRef_shared",
+          "section": "__DATA,__objc_selrefs",
+          "value": "sel \"shared\"",
+          "access": "read",
+          "sites": [
+            4294984216
+          ]
+        },
+        {
+          "address": 4295017056,
+          "name": "selRef_sendRequest:",
+          "section": "__DATA,__objc_selrefs",
+          "value": "sel \"sendRequest:\"",
+          "access": "read",
+          "sites": [
+            4294984232
+          ]
+        },
+        {
+          "address": 4295017064,
+          "name": "selRef_fetchConfig",
+          "section": "__DATA,__objc_selrefs",
+          "value": "sel \"fetchConfig\"",
+          "access": "read",
+          "sites": [
+            4294984252
+          ]
+        },
+        {
+          "address": 4295017072,
+          "name": "selRef_validate:",
+          "section": "__DATA,__objc_selrefs",
+          "value": "sel \"validate:\"",
+          "access": "read",
+          "sites": [
+            4294984272
+          ]
+        },
+        {
+          "address": 4295017080,
+          "name": "selRef_lockOut",
+          "section": "__DATA,__objc_selrefs",
+          "value": "sel \"lockOut\"",
+          "access": "read",
+          "sites": [
+            4294984292
+          ]
+        },
+        {
+          "address": 4295017160,
+          "name": "classRef_NetworkClient",
+          "section": "__DATA,__objc_classrefs",
+          "value": "class NetworkClient",
+          "access": "read",
+          "sites": [
+            4294984208
+          ]
+        }
+      ],
+      "msgsends": [
+        {
+          "site": 4294984220,
+          "label": "+[NetworkClient shared]",
+          "imp": 4294983956,
+          "unique": false
+        },
+        {
+          "site": 4294984244,
+          "label": "-[NetworkClient sendRequest:]",
+          "imp": 4294984004,
+          "unique": true
+        },
+        {
+          "site": 4294984260,
+          "label": "-[NetworkClient fetchConfig]",
+          "imp": 4294984068,
+          "unique": true
+        },
+        {
+          "site": 4294984280,
+          "label": "-[AuthGateViewController validate:]",
+          "imp": 4294984320,
+          "unique": false
+        },
+        {
+          "site": 4294984300,
+          "label": "-[AuthGateViewController lockOut]",
+          "imp": 4294984388,
+          "unique": false
+        }
+      ],
+      "ivars": [
+        [
+          4294984304,
+          "self->_attempts  [AuthGateViewController]"
+        ]
+      ],
+      "lines": [
+        {
+          "addr": 4294984188,
+          "word": 2847821812,
+          "label": "-[AuthGateViewController beginInitialValidation]",
+          "mnemonic": "stp",
+          "operands": "x20, x19, [sp, #-0x20]!"
+        },
+        {
+          "addr": 4294984192,
+          "word": 2835446781,
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294984196,
+          "word": 2432713725,
+          "mnemonic": "add",
+          "operands": "x29, sp, #0x10"
+        },
+        {
+          "addr": 4294984200,
+          "word": 2852127731,
+          "mnemonic": "mov",
+          "operands": "x19, x0"
+        },
+        {
+          "addr": 4294984204,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984208,
+          "word": 1476658624,
+          "mnemonic": "ldr",
+          "operands": "x0, 0x10000c2c8",
+          "comment": "classRef_NetworkClient"
+        },
+        {
+          "addr": 4294984212,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984216,
+          "word": 1476657665,
+          "mnemonic": "ldr",
+          "operands": "x1, 0x10000c258",
+          "comment": "selRef_shared  (sel \"shared\")"
+        },
+        {
+          "addr": 4294984220,
+          "word": 2483028136,
+          "mnemonic": "bl",
+          "operands": "_objc_msgSend",
+          "comment": "+[NetworkClient shared]  → 0x100004114",
+          "target": 4294984892
+        },
+        {
+          "addr": 4294984224,
+          "word": 2852127732,
+          "mnemonic": "mov",
+          "operands": "x20, x0"
+        },
+        {
+          "addr": 4294984228,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984232,
+          "word": 1476657601,
+          "mnemonic": "ldr",
+          "operands": "x1, 0x10000c260",
+          "comment": "selRef_sendRequest:  (sel \"sendRequest:\")"
+        },
+        {
+          "addr": 4294984236,
+          "word": 805313218,
+          "mnemonic": "adr",
+          "operands": "x2, 0x100004585",
+          "comment": "\"/session\""
+        },
+        {
+          "addr": 4294984240,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984244,
+          "word": 2483028130,
+          "mnemonic": "bl",
+          "operands": "_objc_msgSend",
+          "comment": "-[NetworkClient sendRequest:]  → 0x100004144  (implementador único)",
+          "target": 4294984892
+        },
+        {
+          "addr": 4294984248,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984252,
+          "word": 1476657505,
+          "mnemonic": "ldr",
+          "operands": "x1, 0x10000c268",
+          "comment": "selRef_fetchConfig  (sel \"fetchConfig\")"
+        },
+        {
+          "addr": 4294984256,
+          "word": 2853438432,
+          "mnemonic": "mov",
+          "operands": "x0, x20"
+        },
+        {
+          "addr": 4294984260,
+          "word": 2483028126,
+          "mnemonic": "bl",
+          "operands": "_objc_msgSend",
+          "comment": "-[NetworkClient fetchConfig]  → 0x100004184  (implementador único)",
+          "target": 4294984892
+        },
+        {
+          "addr": 4294984264,
+          "word": 2852127714,
+          "mnemonic": "mov",
+          "operands": "x2, x0"
+        },
+        {
+          "addr": 4294984268,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984272,
+          "word": 1476657409,
+          "mnemonic": "ldr",
+          "operands": "x1, 0x10000c270",
+          "comment": "selRef_validate:  (sel \"validate:\")"
+        },
+        {
+          "addr": 4294984276,
+          "word": 2853372896,
+          "mnemonic": "mov",
+          "operands": "x0, x19"
+        },
+        {
+          "addr": 4294984280,
+          "word": 2483028121,
+          "mnemonic": "bl",
+          "operands": "_objc_msgSend",
+          "comment": "-[AuthGateViewController validate:]  → 0x100004280",
+          "target": 4294984892
+        },
+        {
+          "addr": 4294984284,
+          "word": 889192608,
+          "mnemonic": "cbnz",
+          "operands": "w0, loc_100004270",
+          "target": 4294984304
+        },
+        {
+          "addr": 4294984288,
+          "word": 3573751839,
+          "label": "loc_100004260",
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984292,
+          "word": 1476657313,
+          "mnemonic": "ldr",
+          "operands": "x1, 0x10000c278",
+          "comment": "selRef_lockOut  (sel \"lockOut\")"
+        },
+        {
+          "addr": 4294984296,
+          "word": 2853372896,
+          "mnemonic": "mov",
+          "operands": "x0, x19"
+        },
+        {
+          "addr": 4294984300,
+          "word": 2483028116,
+          "mnemonic": "bl",
+          "operands": "_objc_msgSend",
+          "comment": "-[AuthGateViewController lockOut]  → 0x1000042c4",
+          "target": 4294984892
+        },
+        {
+          "addr": 4294984304,
+          "word": 3107981920,
+          "label": "loc_100004270",
+          "mnemonic": "ldr",
+          "operands": "w0, [x19, #0x8]",
+          "comment": "self->_attempts  [AuthGateViewController]"
+        },
+        {
+          "addr": 4294984308,
+          "word": 2839641085,
+          "mnemonic": "ldp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294984312,
+          "word": 2831306740,
+          "mnemonic": "ldp",
+          "operands": "x20, x19, [sp], #0x20"
+        },
+        {
+          "addr": 4294984316,
+          "word": 402653030,
+          "mnemonic": "b",
+          "operands": "_classify",
+          "target": 4294983700
+        }
+      ]
+    },
+    {
+      "address": 4294984320,
+      "end": 4294984388,
+      "name": "-[AuthGateViewController validate:]",
+      "depth": 0,
+      "size": 68,
+      "insn_count": 17,
+      "blocks": 3,
+      "source": "symbol",
+      "flags": [],
+      "callers": [
+        {
+          "address": 4294984188,
+          "name": "-[AuthGateViewController beginInitialValidation]+0x5c",
+          "site": 4294984280,
+          "kind": "msgSend",
+          "included": true,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294983892,
+          "name": "_checksum",
+          "site": 4294983892,
+          "kind": "call",
+          "included": true,
+          "external": false
+        }
+      ],
+      "strings": [
+        {
+          "address": 4294984928,
+          "value": "c2VjcmV0LWtleS0xMjM0NTY3ODkwYWJjZGVm",
+          "category": "base64",
+          "kind": "data",
+          "sites": [
+            4294984356
+          ]
+        }
+      ],
+      "data": [],
+      "msgsends": [],
+      "ivars": [
+        [
+          4294984320,
+          "self->_attempts  [AuthGateViewController]"
+        ],
+        [
+          4294984328,
+          "self->_attempts  [AuthGateViewController]  (escritura)"
+        ]
+      ],
+      "lines": [
+        {
+          "addr": 4294984320,
+          "word": 3107981320,
+          "label": "-[AuthGateViewController validate:]",
+          "mnemonic": "ldr",
+          "operands": "w8, [x0, #0x8]",
+          "comment": "self->_attempts  [AuthGateViewController]"
+        },
+        {
+          "addr": 4294984324,
+          "word": 285213961,
+          "mnemonic": "add",
+          "operands": "w9, w8, #0x1"
+        },
+        {
+          "addr": 4294984328,
+          "word": 3103787017,
+          "mnemonic": "str",
+          "operands": "w9, [x0, #0x8]",
+          "comment": "self->_attempts  [AuthGateViewController]  (escritura)"
+        },
+        {
+          "addr": 4294984332,
+          "word": 1895827743,
+          "mnemonic": "cmp",
+          "operands": "w8, #0x2"
+        },
+        {
+          "addr": 4294984336,
+          "word": 1409286253,
+          "mnemonic": "b.le",
+          "operands": "loc_10000429C",
+          "target": 4294984348
+        },
+        {
+          "addr": 4294984340,
+          "word": 1384120320,
+          "label": "loc_100004294",
+          "mnemonic": "mov",
+          "operands": "w0, #0x0"
+        },
+        {
+          "addr": 4294984344,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        },
+        {
+          "addr": 4294984348,
+          "word": 2847898621,
+          "label": "loc_10000429C",
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #-0x10]!"
+        },
+        {
+          "addr": 4294984352,
+          "word": 2432697341,
+          "mnemonic": "mov",
+          "operands": "x29, sp"
+        },
+        {
+          "addr": 4294984356,
+          "word": 268440032,
+          "mnemonic": "adr",
+          "operands": "x0, 0x1000044e0",
+          "comment": "\"c2VjcmV0LWtleS0xMjM0NTY3ODkwYWJjZGVm\""
+        },
+        {
+          "addr": 4294984360,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984364,
+          "word": 1384120833,
+          "mnemonic": "mov",
+          "operands": "w1, #0x10"
+        },
+        {
+          "addr": 4294984368,
+          "word": 2550136713,
+          "mnemonic": "bl",
+          "operands": "_checksum",
+          "target": 4294983892
+        },
+        {
+          "addr": 4294984372,
+          "word": 1895825439,
+          "mnemonic": "cmp",
+          "operands": "w0, #0x0"
+        },
+        {
+          "addr": 4294984376,
+          "word": 446629856,
+          "mnemonic": "cset",
+          "operands": "w0, ne"
+        },
+        {
+          "addr": 4294984380,
+          "word": 2831252477,
+          "mnemonic": "ldp",
+          "operands": "x29, x30, [sp], #0x10"
+        },
+        {
+          "addr": 4294984384,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    },
+    {
+      "address": 4294984388,
+      "end": 4294984416,
+      "name": "-[AuthGateViewController lockOut]",
+      "depth": 0,
+      "size": 28,
+      "insn_count": 7,
+      "blocks": 1,
+      "source": "symbol",
+      "flags": [
+        "noreturn"
+      ],
+      "callers": [
+        {
+          "address": 4294984188,
+          "name": "-[AuthGateViewController beginInitialValidation]+0x70",
+          "site": 4294984300,
+          "kind": "msgSend",
+          "included": true,
+          "external": false
+        },
+        {
+          "address": 4294984508,
+          "name": "_call_via_selector_stubs+0x8",
+          "site": 4294984516,
+          "kind": "msgSend",
+          "included": false,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294984832,
+          "name": "_puts",
+          "site": 4294984832,
+          "kind": "import",
+          "included": false,
+          "external": true
+        },
+        {
+          "address": 4294984904,
+          "name": "_exit",
+          "site": 4294984904,
+          "kind": "import",
+          "included": false,
+          "external": true
+        }
+      ],
+      "strings": [
+        {
+          "address": 4294985102,
+          "value": "Too many attempts, locking out",
+          "category": "error",
+          "kind": "cstring",
+          "sites": [
+            4294984396
+          ]
+        }
+      ],
+      "data": [],
+      "msgsends": [],
+      "ivars": [],
+      "lines": [
+        {
+          "addr": 4294984388,
+          "word": 2847898621,
+          "label": "-[AuthGateViewController lockOut]",
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #-0x10]!"
+        },
+        {
+          "addr": 4294984392,
+          "word": 2432697341,
+          "mnemonic": "mov",
+          "operands": "x29, sp"
+        },
+        {
+          "addr": 4294984396,
+          "word": 1342182912,
+          "mnemonic": "adr",
+          "operands": "x0, 0x10000458e",
+          "comment": "\"Too many attempts, locking out\""
+        },
+        {
+          "addr": 4294984400,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984404,
+          "word": 2483028075,
+          "mnemonic": "bl",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294984408,
+          "word": 1384120416,
+          "mnemonic": "mov",
+          "operands": "w0, #0x3"
+        },
+        {
+          "addr": 4294984412,
+          "word": 2483028091,
+          "mnemonic": "bl",
+          "operands": "_exit",
+          "target": 4294984904
+        }
+      ]
+    },
+    {
+      "address": 4294983700,
+      "end": 4294983892,
+      "name": "_classify",
+      "depth": 1,
+      "via": 4294984188,
+      "size": 192,
+      "insn_count": 48,
+      "blocks": 17,
+      "source": "symbol",
+      "flags": [],
+      "callers": [
+        {
+          "address": 4294983952,
+          "name": "_helper_thunk",
+          "site": 4294983952,
+          "kind": "tailcall",
+          "included": false,
+          "external": false
+        },
+        {
+          "address": 4294984188,
+          "name": "-[AuthGateViewController beginInitialValidation]+0x80",
+          "site": 4294984316,
+          "kind": "tailcall",
+          "included": true,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294984832,
+          "name": "_puts",
+          "site": 4294984832,
+          "kind": "import",
+          "included": false,
+          "external": true
+        },
+        {
+          "address": 4294984844,
+          "name": "_printf",
+          "site": 4294984844,
+          "kind": "import",
+          "included": false,
+          "external": true
+        }
+      ],
+      "strings": [
+        {
+          "address": 4294984977,
+          "value": "ok",
+          "category": "text",
+          "kind": "cstring",
+          "sites": [
+            4294983804
+          ]
+        },
+        {
+          "address": 4294984980,
+          "value": "retry",
+          "category": "text",
+          "kind": "cstring",
+          "sites": [
+            4294983880
+          ]
+        },
+        {
+          "address": 4294984986,
+          "value": "denied",
+          "category": "error",
+          "kind": "cstring",
+          "sites": [
+            4294983764
+          ]
+        },
+        {
+          "address": 4294984993,
+          "value": "expired",
+          "category": "error",
+          "kind": "cstring",
+          "sites": [
+            4294983856
+          ]
+        },
+        {
+          "address": 4294985001,
+          "value": "banned",
+          "category": "error",
+          "kind": "cstring",
+          "sites": [
+            4294983732
+          ]
+        },
+        {
+          "address": 4294985008,
+          "value": "maintenance",
+          "category": "text",
+          "kind": "cstring",
+          "sites": [
+            4294983868
+          ]
+        },
+        {
+          "address": 4294985020,
+          "value": "update-required",
+          "category": "text",
+          "kind": "cstring",
+          "sites": [
+            4294983792
+          ]
+        },
+        {
+          "address": 4294985036,
+          "value": "unknown code %d\n",
+          "category": "format",
+          "kind": "cstring",
+          "sites": [
+            4294983832
+          ]
+        }
+      ],
+      "data": [],
+      "msgsends": [],
+      "ivars": [],
+      "lines": [
+        {
+          "addr": 4294983700,
+          "word": 1895827487,
+          "label": "_classify",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x2"
+        },
+        {
+          "addr": 4294983704,
+          "word": 1409286477,
+          "mnemonic": "b.le",
+          "operands": "loc_100004040",
+          "target": 4294983744
+        },
+        {
+          "addr": 4294983708,
+          "word": 1895829535,
+          "label": "loc_10000401C",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x4"
+        },
+        {
+          "addr": 4294983712,
+          "word": 1409286668,
+          "mnemonic": "b.gt",
+          "operands": "loc_100004060",
+          "target": 4294983776
+        },
+        {
+          "addr": 4294983716,
+          "word": 1895828511,
+          "label": "loc_100004024",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x3"
+        },
+        {
+          "addr": 4294983720,
+          "word": 1409287232,
+          "mnemonic": "b.eq",
+          "operands": "loc_1000040B0",
+          "target": 4294983856
+        },
+        {
+          "addr": 4294983724,
+          "word": 1895829535,
+          "label": "loc_10000402C",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x4"
+        },
+        {
+          "addr": 4294983728,
+          "word": 1409286849,
+          "mnemonic": "b.ne",
+          "operands": "loc_100004088",
+          "target": 4294983816
+        },
+        {
+          "addr": 4294983732,
+          "word": 805316512,
+          "label": "loc_100004034",
+          "mnemonic": "adr",
+          "operands": "x0, 0x100004529",
+          "comment": "\"banned\""
+        },
+        {
+          "addr": 4294983736,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983740,
+          "word": 335544593,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294983744,
+          "word": 872415712,
+          "label": "loc_100004040",
+          "mnemonic": "cbz",
+          "operands": "w0, loc_10000407C",
+          "target": 4294983804
+        },
+        {
+          "addr": 4294983748,
+          "word": 1895826463,
+          "label": "loc_100004044",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x1"
+        },
+        {
+          "addr": 4294983752,
+          "word": 1409287168,
+          "mnemonic": "b.eq",
+          "operands": "loc_1000040C8",
+          "target": 4294983880
+        },
+        {
+          "addr": 4294983756,
+          "word": 1895827487,
+          "label": "loc_10000404C",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x2"
+        },
+        {
+          "addr": 4294983760,
+          "word": 1409286593,
+          "mnemonic": "b.ne",
+          "operands": "loc_100004088",
+          "target": 4294983816
+        },
+        {
+          "addr": 4294983764,
+          "word": 1342187040,
+          "label": "loc_100004054",
+          "mnemonic": "adr",
+          "operands": "x0, 0x10000451a",
+          "comment": "\"denied\""
+        },
+        {
+          "addr": 4294983768,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983772,
+          "word": 335544585,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294983776,
+          "word": 1895830559,
+          "label": "loc_100004060",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x5"
+        },
+        {
+          "addr": 4294983780,
+          "word": 1409286848,
+          "mnemonic": "b.eq",
+          "operands": "loc_1000040BC",
+          "target": 4294983868
+        },
+        {
+          "addr": 4294983784,
+          "word": 1895831583,
+          "label": "loc_100004068",
+          "mnemonic": "cmp",
+          "operands": "w0, #0x6"
+        },
+        {
+          "addr": 4294983788,
+          "word": 1409286369,
+          "mnemonic": "b.ne",
+          "operands": "loc_100004088",
+          "target": 4294983816
+        },
+        {
+          "addr": 4294983792,
+          "word": 268445280,
+          "label": "loc_100004070",
+          "mnemonic": "adr",
+          "operands": "x0, 0x10000453c",
+          "comment": "\"update-required\""
+        },
+        {
+          "addr": 4294983796,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983800,
+          "word": 335544578,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294983804,
+          "word": 805315744,
+          "label": "loc_10000407C",
+          "mnemonic": "adr",
+          "operands": "x0, 0x100004511",
+          "comment": "\"ok\""
+        },
+        {
+          "addr": 4294983808,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983812,
+          "word": 335544575,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294983816,
+          "word": 3506471935,
+          "label": "loc_100004088",
+          "mnemonic": "sub",
+          "operands": "sp, sp, #0x20"
+        },
+        {
+          "addr": 4294983820,
+          "word": 2835446781,
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294983824,
+          "word": 2432713725,
+          "mnemonic": "add",
+          "operands": "x29, sp, #0x10"
+        },
+        {
+          "addr": 4294983828,
+          "word": 4177527776,
+          "mnemonic": "str",
+          "operands": "x0, [sp]"
+        },
+        {
+          "addr": 4294983832,
+          "word": 268445088,
+          "mnemonic": "adr",
+          "operands": "x0, 0x10000454c",
+          "comment": "\"unknown code %d⏎\""
+        },
+        {
+          "addr": 4294983836,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983840,
+          "word": 2483028219,
+          "mnemonic": "bl",
+          "operands": "_printf",
+          "target": 4294984844
+        },
+        {
+          "addr": 4294983844,
+          "word": 2839641085,
+          "mnemonic": "ldp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294983848,
+          "word": 2432730111,
+          "mnemonic": "add",
+          "operands": "sp, sp, #0x20"
+        },
+        {
+          "addr": 4294983852,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        },
+        {
+          "addr": 4294983856,
+          "word": 805315456,
+          "label": "loc_1000040B0",
+          "mnemonic": "adr",
+          "operands": "x0, 0x100004521",
+          "comment": "\"expired\""
+        },
+        {
+          "addr": 4294983860,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983864,
+          "word": 335544562,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294983868,
+          "word": 268444576,
+          "label": "loc_1000040BC",
+          "mnemonic": "adr",
+          "operands": "x0, 0x100004530",
+          "comment": "\"maintenance\""
+        },
+        {
+          "addr": 4294983872,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983876,
+          "word": 335544559,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        },
+        {
+          "addr": 4294983880,
+          "word": 268444256,
+          "label": "loc_1000040C8",
+          "mnemonic": "adr",
+          "operands": "x0, 0x100004514",
+          "comment": "\"retry\""
+        },
+        {
+          "addr": 4294983884,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294983888,
+          "word": 335544556,
+          "mnemonic": "b",
+          "operands": "_puts",
+          "target": 4294984832
+        }
+      ]
+    },
+    {
+      "address": 4294983892,
+      "end": 4294983952,
+      "name": "_checksum",
+      "depth": 1,
+      "via": 4294984320,
+      "size": 60,
+      "insn_count": 15,
+      "blocks": 5,
+      "source": "symbol",
+      "flags": [
+        "leaf"
+      ],
+      "callers": [
+        {
+          "address": 4294984320,
+          "name": "-[AuthGateViewController validate:]+0x30",
+          "site": 4294984368,
+          "kind": "call",
+          "included": true,
+          "external": false
+        }
+      ],
+      "callees": [],
+      "strings": [],
+      "data": [],
+      "msgsends": [],
+      "ivars": [],
+      "lines": [
+        {
+          "addr": 4294983892,
+          "word": 1895826495,
+          "label": "_checksum",
+          "mnemonic": "cmp",
+          "operands": "w1, #0x1"
+        },
+        {
+          "addr": 4294983896,
+          "word": 1409286507,
+          "mnemonic": "b.lt",
+          "operands": "loc_100004104",
+          "target": 4294983940
+        },
+        {
+          "addr": 4294983900,
+          "word": 704709609,
+          "label": "loc_1000040DC",
+          "mnemonic": "mov",
+          "operands": "w9, w1"
+        },
+        {
+          "addr": 4294983904,
+          "word": 1384123208,
+          "mnemonic": "mov",
+          "operands": "w8, #0x5a"
+        },
+        {
+          "addr": 4294983908,
+          "word": 1394305290,
+          "label": "loc_1000040E4",
+          "mnemonic": "lsl",
+          "operands": "w10, w8, #0x5"
+        },
+        {
+          "addr": 4294983912,
+          "word": 1258815816,
+          "mnemonic": "sub",
+          "operands": "w8, w10, w8"
+        },
+        {
+          "addr": 4294983916,
+          "word": 943723530,
+          "mnemonic": "ldrb",
+          "operands": "w10, [x0], #0x1"
+        },
+        {
+          "addr": 4294983920,
+          "word": 1242169608,
+          "mnemonic": "eor",
+          "operands": "w8, w8, w10"
+        },
+        {
+          "addr": 4294983924,
+          "word": 4043310377,
+          "mnemonic": "subs",
+          "operands": "x9, x9, #0x1"
+        },
+        {
+          "addr": 4294983928,
+          "word": 1426063201,
+          "mnemonic": "b.ne",
+          "operands": "loc_1000040E4",
+          "target": 4294983908
+        },
+        {
+          "addr": 4294983932,
+          "word": 2852652000,
+          "label": "loc_1000040FC",
+          "mnemonic": "mov",
+          "operands": "x0, x8"
+        },
+        {
+          "addr": 4294983936,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        },
+        {
+          "addr": 4294983940,
+          "word": 1384123208,
+          "label": "loc_100004104",
+          "mnemonic": "mov",
+          "operands": "w8, #0x5a"
+        },
+        {
+          "addr": 4294983944,
+          "word": 2852652000,
+          "mnemonic": "mov",
+          "operands": "x0, x8"
+        },
+        {
+          "addr": 4294983948,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    },
+    {
+      "address": 4294983956,
+      "end": 4294984004,
+      "name": "+[NetworkClient shared]",
+      "depth": 1,
+      "via": 4294984188,
+      "size": 48,
+      "insn_count": 12,
+      "blocks": 3,
+      "source": "symbol",
+      "flags": [],
+      "callers": [
+        {
+          "address": 4294984188,
+          "name": "-[AuthGateViewController beginInitialValidation]+0x20",
+          "site": 4294984220,
+          "kind": "msgSend",
+          "included": true,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294984856,
+          "name": "_objc_alloc_init",
+          "site": 4294984856,
+          "kind": "import",
+          "included": false,
+          "external": true
+        }
+      ],
+      "strings": [],
+      "data": [
+        {
+          "address": 4295017288,
+          "name": "_shared.s",
+          "section": "__DATA,__bss",
+          "value": "(zerofill: 0 al cargar)",
+          "access": "read/write",
+          "sites": [
+            4294983972,
+            4294983984,
+            4294983988
+          ]
+        }
+      ],
+      "msgsends": [
+        {
+          "site": 4294983980,
+          "label": "-[NetworkClient alloc+init]",
+          "imp": null,
+          "unique": false
+        }
+      ],
+      "ivars": [],
+      "lines": [
+        {
+          "addr": 4294983956,
+          "word": 2847821812,
+          "label": "+[NetworkClient shared]",
+          "mnemonic": "stp",
+          "operands": "x20, x19, [sp, #-0x20]!"
+        },
+        {
+          "addr": 4294983960,
+          "word": 2835446781,
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294983964,
+          "word": 2432713725,
+          "mnemonic": "add",
+          "operands": "x29, sp, #0x10"
+        },
+        {
+          "addr": 4294983968,
+          "word": 2415919187,
+          "mnemonic": "adrp",
+          "operands": "x19, 0x10000c120",
+          "comment": "_shared.s"
+        },
+        {
+          "addr": 4294983972,
+          "word": 4181829224,
+          "mnemonic": "ldr",
+          "operands": "x8, [x19, #0x348]",
+          "comment": "_shared.s"
+        },
+        {
+          "addr": 4294983976,
+          "word": 3036676200,
+          "mnemonic": "cbnz",
+          "operands": "x8, loc_100004134",
+          "target": 4294983988
+        },
+        {
+          "addr": 4294983980,
+          "word": 2483028187,
+          "label": "loc_10000412C",
+          "mnemonic": "bl",
+          "operands": "_objc_alloc_init",
+          "comment": "-[NetworkClient alloc+init]",
+          "target": 4294984856
+        },
+        {
+          "addr": 4294983984,
+          "word": 4177634912,
+          "mnemonic": "str",
+          "operands": "x0, [x19, #0x348]",
+          "comment": "[w] _shared.s"
+        },
+        {
+          "addr": 4294983988,
+          "word": 4181829216,
+          "label": "loc_100004134",
+          "mnemonic": "ldr",
+          "operands": "x0, [x19, #0x348]",
+          "comment": "_shared.s"
+        },
+        {
+          "addr": 4294983992,
+          "word": 2839641085,
+          "mnemonic": "ldp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294983996,
+          "word": 2831306740,
+          "mnemonic": "ldp",
+          "operands": "x20, x19, [sp], #0x20"
+        },
+        {
+          "addr": 4294984000,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    },
+    {
+      "address": 4294984004,
+      "end": 4294984068,
+      "name": "-[NetworkClient sendRequest:]",
+      "depth": 1,
+      "via": 4294984188,
+      "size": 64,
+      "insn_count": 16,
+      "blocks": 1,
+      "source": "symbol",
+      "flags": [],
+      "callers": [
+        {
+          "address": 4294984188,
+          "name": "-[AuthGateViewController beginInitialValidation]+0x38",
+          "site": 4294984244,
+          "kind": "msgSend",
+          "included": true,
+          "external": false
+        }
+      ],
+      "callees": [
+        {
+          "address": 4294984844,
+          "name": "_printf",
+          "site": 4294984844,
+          "kind": "import",
+          "included": false,
+          "external": true
+        }
+      ],
+      "strings": [
+        {
+          "address": 4294985053,
+          "value": "POST %s%s\n",
+          "category": "format",
+          "kind": "cstring",
+          "sites": [
+            4294984028
+          ]
+        },
+        {
+          "address": 4294985142,
+          "value": "https://api.example.com/v1/validate",
+          "category": "url",
+          "kind": "cstring",
+          "sites": [
+            4294984016
+          ]
+        }
+      ],
+      "data": [
+        {
+          "address": 4295017280,
+          "name": "_gCounter",
+          "section": "__DATA,__bss",
+          "value": "(zerofill: 0 al cargar)",
+          "access": "read/write",
+          "sites": [
+            4294984044,
+            4294984052
+          ]
+        }
+      ],
+      "msgsends": [],
+      "ivars": [],
+      "lines": [
+        {
+          "addr": 4294984004,
+          "word": 3506471935,
+          "label": "-[NetworkClient sendRequest:]",
+          "mnemonic": "sub",
+          "operands": "sp, sp, #0x20"
+        },
+        {
+          "addr": 4294984008,
+          "word": 2835446781,
+          "mnemonic": "stp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294984012,
+          "word": 2432713725,
+          "mnemonic": "add",
+          "operands": "x29, sp, #0x10"
+        },
+        {
+          "addr": 4294984016,
+          "word": 1342186280,
+          "mnemonic": "adr",
+          "operands": "x8, 0x1000045b6",
+          "comment": "\"https://api.example.com/v1/validate\""
+        },
+        {
+          "addr": 4294984020,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984024,
+          "word": 2835352552,
+          "mnemonic": "stp",
+          "operands": "x8, x2, [sp]"
+        },
+        {
+          "addr": 4294984028,
+          "word": 805314560,
+          "mnemonic": "adr",
+          "operands": "x0, 0x10000455d",
+          "comment": "\"POST %s%s⏎\""
+        },
+        {
+          "addr": 4294984032,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984036,
+          "word": 2483028170,
+          "mnemonic": "bl",
+          "operands": "_printf",
+          "target": 4294984844
+        },
+        {
+          "addr": 4294984040,
+          "word": 2415919176,
+          "mnemonic": "adrp",
+          "operands": "x8, 0x10000c168",
+          "comment": "_gCounter"
+        },
+        {
+          "addr": 4294984044,
+          "word": 3108192521,
+          "mnemonic": "ldr",
+          "operands": "w9, [x8, #0x340]",
+          "comment": "_gCounter"
+        },
+        {
+          "addr": 4294984048,
+          "word": 285213993,
+          "mnemonic": "add",
+          "operands": "w9, w9, #0x1"
+        },
+        {
+          "addr": 4294984052,
+          "word": 3103998217,
+          "mnemonic": "str",
+          "operands": "w9, [x8, #0x340]",
+          "comment": "[w] _gCounter"
+        },
+        {
+          "addr": 4294984056,
+          "word": 2839641085,
+          "mnemonic": "ldp",
+          "operands": "x29, x30, [sp, #0x10]"
+        },
+        {
+          "addr": 4294984060,
+          "word": 2432730111,
+          "mnemonic": "add",
+          "operands": "sp, sp, #0x20"
+        },
+        {
+          "addr": 4294984064,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    },
+    {
+      "address": 4294984068,
+      "end": 4294984080,
+      "name": "-[NetworkClient fetchConfig]",
+      "depth": 1,
+      "via": 4294984188,
+      "size": 12,
+      "insn_count": 3,
+      "blocks": 1,
+      "source": "symbol",
+      "flags": [
+        "leaf"
+      ],
+      "callers": [
+        {
+          "address": 4294984188,
+          "name": "-[AuthGateViewController beginInitialValidation]+0x48",
+          "site": 4294984260,
+          "kind": "msgSend",
+          "included": true,
+          "external": false
+        }
+      ],
+      "callees": [],
+      "strings": [
+        {
+          "address": 4295000128,
+          "value": "{\"mode\":\"strict\",\"ttl\":3600}",
+          "category": "text",
+          "kind": "cfstring",
+          "sites": [
+            4294984068
+          ]
+        }
+      ],
+      "data": [],
+      "msgsends": [],
+      "ivars": [],
+      "lines": [
+        {
+          "addr": 4294984068,
+          "word": 268563936,
+          "label": "-[NetworkClient fetchConfig]",
+          "mnemonic": "adr",
+          "operands": "x0, 0x100008040",
+          "comment": "@\"{\"mode\":\"strict\",\"ttl\":3600}\""
+        },
+        {
+          "addr": 4294984072,
+          "word": 3573751839,
+          "mnemonic": "nop",
+          "operands": ""
+        },
+        {
+          "addr": 4294984076,
+          "word": 3596551104,
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    }
+  ],
+  "strings": [
+    {
+      "address": 4294984928,
+      "value": "c2VjcmV0LWtleS0xMjM0NTY3ODkwYWJjZGVm",
+      "category": "base64",
+      "kind": "data",
+      "sites": [
+        4294984356
+      ]
+    },
+    {
+      "address": 4294984977,
+      "value": "ok",
+      "category": "text",
+      "kind": "cstring",
+      "sites": [
+        4294983804
+      ]
+    },
+    {
+      "address": 4294984980,
+      "value": "retry",
+      "category": "text",
+      "kind": "cstring",
+      "sites": [
+        4294983880
+      ]
+    },
+    {
+      "address": 4294984986,
+      "value": "denied",
+      "category": "error",
+      "kind": "cstring",
+      "sites": [
+        4294983764
+      ]
+    },
+    {
+      "address": 4294984993,
+      "value": "expired",
+      "category": "error",
+      "kind": "cstring",
+      "sites": [
+        4294983856
+      ]
+    },
+    {
+      "address": 4294985001,
+      "value": "banned",
+      "category": "error",
+      "kind": "cstring",
+      "sites": [
+        4294983732
+      ]
+    },
+    {
+      "address": 4294985008,
+      "value": "maintenance",
+      "category": "text",
+      "kind": "cstring",
+      "sites": [
+        4294983868
+      ]
+    },
+    {
+      "address": 4294985020,
+      "value": "update-required",
+      "category": "text",
+      "kind": "cstring",
+      "sites": [
+        4294983792
+      ]
+    },
+    {
+      "address": 4294985036,
+      "value": "unknown code %d\n",
+      "category": "format",
+      "kind": "cstring",
+      "sites": [
+        4294983832
+      ]
+    },
+    {
+      "address": 4294985053,
+      "value": "POST %s%s\n",
+      "category": "format",
+      "kind": "cstring",
+      "sites": [
+        4294984028
+      ]
+    },
+    {
+      "address": 4294985093,
+      "value": "/session",
+      "category": "path",
+      "kind": "cstring",
+      "sites": [
+        4294984236
+      ]
+    },
+    {
+      "address": 4294985102,
+      "value": "Too many attempts, locking out",
+      "category": "error",
+      "kind": "cstring",
+      "sites": [
+        4294984396
+      ]
+    },
+    {
+      "address": 4294985142,
+      "value": "https://api.example.com/v1/validate",
+      "category": "url",
+      "kind": "cstring",
+      "sites": [
+        4294984016
+      ]
+    },
+    {
+      "address": 4295000128,
+      "value": "{\"mode\":\"strict\",\"ttl\":3600}",
+      "category": "text",
+      "kind": "cfstring",
+      "sites": [
+        4294984068
+      ]
+    }
+  ],
+  "imports": [
+    {
+      "name": "_puts",
+      "stub": 4294984832,
+      "users": [
+        4294983700,
+        4294984388
+      ]
+    },
+    {
+      "name": "_printf",
+      "stub": 4294984844,
+      "users": [
+        4294983700,
+        4294984004
+      ]
+    },
+    {
+      "name": "_objc_alloc_init",
+      "stub": 4294984856,
+      "users": [
+        4294983956
+      ]
+    },
+    {
+      "name": "_objc_msgSendSuper2",
+      "stub": 4294984880,
+      "users": [
+        4294984112
+      ]
+    },
+    {
+      "name": "_objc_msgSend",
+      "stub": 4294984892,
+      "users": [
+        4294984188
+      ]
+    },
+    {
+      "name": "_exit",
+      "stub": 4294984904,
+      "users": [
+        4294984388
+      ]
+    }
+  ],
+  "selectors": [
+    "alloc",
+    "fetchConfig",
+    "init",
+    "lockOut",
+    "sendRequest:",
+    "shared",
+    "validate:"
+  ],
+  "classes": [
+    "AuthGateViewController",
+    "NetworkClient"
+  ],
+  "edges": [
+    [
+      4294984188,
+      4294983700
+    ],
+    [
+      4294984188,
+      4294983956
+    ],
+    [
+      4294984188,
+      4294984004
+    ],
+    [
+      4294984188,
+      4294984068
+    ],
+    [
+      4294984188,
+      4294984320
+    ],
+    [
+      4294984188,
+      4294984388
+    ],
+    [
+      4294984320,
+      4294983892
+    ]
+  ]
+}

@@ -1,0 +1,26 @@
+[package]
+name = "reva-cli"
+description = "CLI headless de Reva"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "reva"
+path = "src/main.rs"
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-analysis.workspace = true
+reva-decomp.workspace = true
+reva-export.workspace = true
+reva-audit.workspace = true
+reva-engine.workspace = true
+reva-diff.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "reva-audit"
+description = "ANALIZAR TODO: 14 etapas de auditoría automática sobre el análisis de Reva"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-arch.workspace = true
+reva-analysis.workspace = true
+reva-emu.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+memchr.workspace = true
+aho-corasick.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

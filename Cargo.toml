@@ -1,0 +1,78 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/reva-core",
+    "crates/reva-macho",
+    "crates/reva-cli",
+    "crates/reva-decomp",
+    "crates/reva-arch",
+    "crates/reva-analysis",
+    "crates/reva-export",
+    "crates/reva-audit",
+    "crates/reva-engine",
+    "crates/reva-graph",
+    "crates/reva-diff",
+    "crates/reva-db",
+    "crates/reva-emu",
+    "apps/desktop/src-tauri",
+]
+# La app de escritorio necesita WebView del sistema; `cargo build/test` sin -p
+# compila solo el núcleo y el CLI.
+default-members = [
+    "crates/reva-core",
+    "crates/reva-macho",
+    "crates/reva-cli",
+    "crates/reva-decomp",
+    "crates/reva-arch",
+    "crates/reva-analysis",
+    "crates/reva-export",
+    "crates/reva-audit",
+    "crates/reva-engine",
+    "crates/reva-graph",
+    "crates/reva-diff",
+    "crates/reva-db",
+    "crates/reva-emu",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Kabra (@KabraxKing)"]
+rust-version = "1.80"
+
+[workspace.dependencies]
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+memchr = "2"
+aho-corasick = "1"
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+reva-core = { path = "crates/reva-core" }
+reva-macho = { path = "crates/reva-macho" }
+reva-arch = { path = "crates/reva-arch" }
+reva-analysis = { path = "crates/reva-analysis" }
+reva-export = { path = "crates/reva-export" }
+reva-audit = { path = "crates/reva-audit" }
+reva-engine = { path = "crates/reva-engine" }
+reva-graph = { path = "crates/reva-graph" }
+reva-diff = { path = "crates/reva-diff" }
+reva-db = { path = "crates/reva-db" }
+reva-emu = { path = "crates/reva-emu" }
+reva-decomp = { path = "crates/reva-decomp" }
+yaxpeax-arm = "0.5"
+yaxpeax-x86 = "2"
+symbolic-demangle = "12"
+symbolic-common = "12"
+yaxpeax-arch = "0.3"
+capstone = "0.14"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

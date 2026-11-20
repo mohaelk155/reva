@@ -1,0 +1,429 @@
+# Reva
+
+Análisis estático de binarios: Mach-O (iOS/macOS), ELF (Android/Linux) y PE (Windows),
+ARM64 y x86-64, con decompilador a pseudo-C para ARM64.
+Núcleo en Rust · app de escritorio Tauri 2 + React · CLI `reva`.
+
+## Compilar la app en Windows
+
+1. Doble clic en `scripts\build-windows.cmd`.
+   Instala con winget lo que falte (Rust, Node.js, Visual Studio Build Tools con C++),
+   pasa los tests y genera los instaladores. La primera vez tarda bastante.
+2. Resultado:
+   - Instaladores: `target\release\bundle\msi\Reva_0.1.0_x64_en-US.msi` y `target\release\bundle\nsis\Reva_0.1.0_x64-setup.exe`
+   - App sin instalar: `target\release\reva-desktop.exe` · CLI: `target\release\reva.exe`
+
+Modo desarrollo con recarga en caliente: `powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Dev`.
+En WSL/Linux: `./scripts/build-linux.sh --deps`. Instaladores de las 3 plataformas sin
+tocar tu máquina: sube el repo a GitHub y lanza el workflow **Instaladores** (`.github/workflows/release.yml`).
+
+## Iteración 9 — Decompilador, ELF/PE y Swift ✅
+
+### Decompilador a pseudo-C (ARM64) — pestaña **Pseudo-C**, tecla **F5** o **Tab**
+`crates/reva-decomp` (Rust puro):
+- **Lifting** de cada instrucción a RTL (aritmética, lógicas, bitfields, `csel/cset`,
+  `ccmp` encadenados, cargas/stores con pre/post-índice y pares, `adrp+add`, saltos).
+- **Liveness** de registros y flags → solo se crean variables (`a1…`, `v19`, `var_30`)
+  para lo que sigue vivo; expresiones propagadas, prólogos/epílogos eliminados
+  (también con *shrink-wrapping*), registros constantes (`adrp x19`) propagados.
+- **Llamadas** con su aridad (tabla de libc/ObjC + parámetros reales de las funciones
+  internas), variádicas de Darwin reconstruidas desde la pila (`printf("%s", x)`),
+  `objc_msgSend` como `[recv sel:arg]`, imports por GOT/IAT, strings y globales por nombre.
+- **Estructuración**: dominadores, post-dominadores y bucles naturales →
+  `if/else if/else`, `while`, `do … while`, `switch` (tablas de saltos), `break/continue`
+  y `goto` solo si no hay alternativa (≤ 3 en todos los fixtures).
+- Cada línea lleva su dirección: clic = seleccionar, doble clic = ir.
+- También en CLI (`reva decompile fichero [función] [--addrs] [--json]`), RPC,
+  Python (`reva.decompile(ea)`, `ida_hexrays.decompile(ea)`) y MCP (`reva_decompile`).
+
+```c
+void __fastcall xor_decrypt(__int64 a1, __int64 a2, __int64 a3, __int64 a4)
+{
+  if ((int)a3 >= 1) {
+    v8 = a3; v9 = a1;
+    do {
+      *(_BYTE *)v9 = *(_BYTE *)v1 ^ a4;
+      v1++; v8--; v9++;
+    } while (v8 != 0);
+  }
+  *(_BYTE *)(a1 + (int)a3) = 0;
+}
+```
+
+### ELF y PE (ARM64 y x86 / x86-64)
+- `goblin` traduce ELF/PE al mismo modelo que Mach-O: segmentos `PT_LOAD`/secciones PE,
+  símbolos (`.dynsym`/`.symtab`, exports), PLT de AArch64 y x86-64 → stubs de imports,
+  relocaciones (`RELATIVE`, `GLOB_DAT`, `JUMP_SLOT`, base relocations de PE) e IAT,
+  funciones desde `.pdata` (PE) y punteros a código en datos.
+- Análisis **x86 / x86-64** (yaxpeax-x86): funciones por descenso recursivo, bloques/CFG,
+  xrefs RIP-relativas a strings y datos, `call [rip+x]` → nombre del import, thunks
+  `j_…`, PLT hacia símbolos propios. Listado, grafo, diff, auditoría, Python y MCP
+  funcionan igual; el emulador y el decompilador son de ARM64 (avisan con claridad).
+- El emulador sigue la PLT de ELF hacia el código local: en `Native_arm64.so` la
+  auditoría descifra `https://secret.example.com` igual que en Mach-O.
+
+### Swift
+- **Nombres desmangleados** (Swift 5 `$s…`, legacy `_Tt…`, C++ Itanium, MSVC, Rust) con
+  `symbolic-demangle`: listado, grafo, inspector y tabla de funciones muestran
+  `Vault.unlock`; la forma completa (`Demo.Vault.unlock(Swift.String) -> Swift.Bool`)
+  queda en la cabecera de la función y en la búsqueda.
+- **Metadatos Swift** (`__swift5_types`, `__swift5_fieldmd`, `__swift5_protos`,
+  `__swift5_proto`): clases, structs y enums con sus campos y tipos (`String?`,
+  `[Int]`, referencias simbólicas), vtables, protocolos y conformidades. Pestaña
+  **Clases → Swift**, `reva swift`, `reva.swift()`, MCP `reva_swift`, tabla en el informe.
+
+```swift
+class Demo.Vault: Demo.Securable {
+    var key: String
+    var attempts: Int
+    // vtable method: Demo.Vault.unlock(Swift.String) -> Swift.Bool  @ 0x100004038
+}
+```
+
+## Iteración 8 — Diff, ofuscación y emulación ✅
+
+### Diff entre versiones (botón **Diff…** o `reva diff antiguo nuevo`)
+Empareja funciones aunque todo el código se haya movido o el binario esté stripped:
+1. **nombre** único (símbolos y métodos ObjC `-[Clase sel]`, estables entre builds);
+2. **hash normalizado** (saltos, ADR/ADRP, literales y offsets de página enmascarados);
+3. **propagación por llamadas** (llamados en la misma posición, único llamante);
+4. **firma** (strings usadas + llamadas a imports y funciones con nombre);
+5. **parecido** de instrucciones (≥ 85 %, mismo nº de bloques).
+
+Muestra funciones modificadas (ordenadas por cuánto cambian), nuevas, eliminadas e
+idénticas; strings nuevas/eliminadas; clases y métodos/ivars añadidos o quitados;
+**claves, constantes criptográficas y secretos que cambian**; y cualquier función
+**lado a lado** alineada instrucción a instrucción. Exporta a HTML/MD/JSON/TXT.
+También: `reva-desktop antiguo nuevo` abre los dos y compara directamente.
+
+### Ofuscación (etapa 13) + emulación
+Las heurísticas de la etapa 13 (flattening, VM, XOR, predicados opacos, `udf`,
+thunks, confusión de símbolos, tablas mezcladas, secciones cifradas) ahora además
+**emulan cada llamada a una rutina de descifrado con sus argumentos reales** y
+muestran el texto descifrado: en el fixture, `_xor_decrypt` desde `main` →
+`"https://secret.example.com"` sin tocar nada.
+
+### Emulador ARM64 (`crates/reva-emu`, Rust puro, sin Unicorn)
+- **Inspector → Emular** (desde una instrucción `BL`: emula esa llamada con los
+  argumentos que prepara el código, búferes en pila incluidos; si no, la función
+  con tus argumentos: `123`, `0x10`, `"texto"`, `hex:de ad`, `buf:256`).
+- Resultado: x0 (y la string a la que apunta), memoria escrita con el texto que
+  aparece, llamadas a imports, traza y registros.
+- Enteros completos (aritmética, lógica, bitfields, multiplicación/división,
+  flags, condicionales, cargas/almacenamientos de todos los modos, pares,
+  exclusivas), PAC como NOP, SIMD básico; `strlen/memcpy/memset/malloc/strcmp…`
+  emulados; `svc`, `brk/udf`, recursión infinita y límite de pasos paran limpio.
+- Verificado contra ejecución nativa del mismo C: un intérprete de 315 bloques con
+  4 programas aleatorios y la máquina de estados aplanada dan exactamente el mismo
+  resultado.
+- CLI `reva emu binario función args…` / `reva emu binario 0xSITIO --call`;
+  Python `reva.emulate("_f", "buf:64", 0x10, 26)` y `reva.emulate_call(0x…)`.
+
+### Claude puede usar Reva directamente (servidor MCP)
+`reva mcp [binario]` es un servidor MCP por stdio con 13 herramientas: abrir,
+info, funciones, función con desensamblado, xrefs, strings, clases, búsqueda,
+lectura de bytes, ANALIZAR TODO, emulación, renombrar y comentar. Configuración en
+Claude Desktop / Claude Code:
+
+```json
+{ "mcpServers": { "reva": { "command": "C:\\ruta\\reva.exe", "args": ["mcp", "C:\\ruta\\App"] } } }
+```
+
+Así puedes pedir "¿qué hace -[LoginVC validate:]?" o "descifra las strings de
+este binario" y el asistente consulta el binario real (y los renombres que haga
+se guardan en tu base de datos).
+
+### Tu trabajo se guarda (SQLite)
+Renombres, comentarios y la nueva pestaña **Notas** se guardan en una base SQLite
+indexada por el **SHA-256 del binario** y la arquitectura: al reabrir el mismo
+fichero (aunque lo muevas o renombres) vuelve todo. También desde Python/CLI.
+Ubicación: `%APPDATA%\Reva\reva.db` (Windows), `~/Library/Application Support/Reva`
+(macOS), `~/.local/share/reva` (Linux); `REVA_DB=ruta` para otra, `REVA_DB=off` para
+desactivarla.
+
+## Iteración 7 — Grafo de flujo (CFG) y grafo de llamadas ✅
+
+Pestaña **Grafo** (o **Espacio** desde el desensamblado, como en IDA):
+
+- **Flujo (CFG)**: bloques con su código, aristas verde (salto tomado), roja (no
+  tomado), azul (incondicional), morada (switch); bucles discontinuos; entrada en
+  verde y salidas en rojo. Clic selecciona, doble clic sigue el salto, la dirección
+  seleccionada se mantiene a la vista. Zoom con la rueda, arrastrar para moverse,
+  minimapa, **Ajustar** y **1:1**; con poco zoom se pinta solo la forma (rápido).
+- **Llamadas**: centrado en una función con N niveles de llamantes ↑ y llamadas ↓,
+  con o sin imports; **grafo de una clase ObjC** (módulo) y **caminos entre dos
+  funciones** (todas las funciones que están en algún camino A → B, con el más
+  corto resaltado; si solo existe al revés lo dice). Cada nodo muestra llamantes,
+  llamadas y cuántos vecinos quedan fuera (+N↑/↓). Doble clic recentra; el panel
+  del nodo abre desensamblado, CFG o "camino hasta aquí". Botón **Grafo de
+  llamadas** también en el inspector.
+
+Layout propio por capas (`crates/reva-graph`, Sugiyama): ruptura de ciclos,
+capas con ancho máximo (un switch de 160 casos se reparte en filas en vez de
+una fila infinita), minimización de cruces por baricentro, nodos ficticios para
+aristas largas y puertos repartidos. 315 bloques / 552 aristas en 8 ms; 3000
+nodos en 0,1 s. Fixture `fixtures/Graphs_arm64` (intérprete con 315 bloques y un
+módulo de red de 60 funciones con recursión).
+
+## Iteración 6 — Python compatible con IDAPython ✅
+
+Consola Python dentro de la app (botón **Python** o `Ctrl+Shift+P`) y scripts desde
+el CLI. Los módulos `idc`, `idautils`, `idaapi` e `ida_*` (funcs, bytes, name,
+segment, xref, ua, lines, nalt, kernwin, entry, auto) imitan la API de IDAPython,
+así que muchos scripts de IDA funcionan tal cual. Además, la API nativa `reva`:
+
+```python
+import reva
+for f in reva.functions():                       # 162k funciones en 0,4 s
+    if "login" in f.name:
+        print(hex(f.start), f.name, [hex(c) for c in f.callers()])
+reva.set_name(0x100004124, "predicado_opaco")   # se ve al momento en la interfaz
+reva.jump(0x100004124)                           # mueve la vista (idc.jumpto también)
+r = reva.audit()                                 # ANALIZAR TODO como dict
+reva.find_bytes("01 10 00 d4")                   # svc #0x80, con comodines ??
+```
+
+| | |
+|---|---|
+| Consola | estado persistente, la última expresión se muestra, bloques con autoindentado, historial ↑↓, direcciones clicables en la salida, `here()` = selección actual |
+| Scripts | **Ejecutar script…** (o `reva script binario script.py args…`), `sys.argv`, `__file__`, imports junto al script |
+| Integración | renombres y comentarios desde Python se reflejan al momento en todas las vistas; `jumpto()` navega |
+| Robustez | Python corre en **proceso aparte** (tu Python, con tus paquetes de pip): un bucle infinito se para con **Detener** sin cerrar Reva; la app no depende de ninguna DLL de Python |
+| Detección | `REVA_PYTHON` → `py -3` → `python` → `python3` |
+
+CLI: `reva python binario` (consola en terminal), `reva python binario -c "código"`,
+`reva script binario script.py [args]`. Ejemplos en `examples/scripts/`.
+
+## Iteración 5 — ANALIZAR TODO ✅
+
+Un botón (o `Ctrl+Shift+A`, o `reva audit fichero`) ejecuta **14 etapas en paralelo** con
+progreso en vivo. Cada hallazgo lleva **dirección clicable, evidencia concreta, gravedad y
+confianza**; las técnicas de protección incluyen además **cómo deshacerlas**.
+
+| # | Etapa | Qué detecta |
+|---:|---|---|
+| 1 | Formato y estructura | tipo, plataforma, UUID, cifrado FairPlay, segmentos W+X, PIE, **firma y entitlements** (get-task-allow, privados…), dependencias, **librerías estáticas por huella con versión** (OpenSSL, BoringSSL, Firebase, Unity, Flutter, Frida…) |
+| 2 | Símbolos | stripped, sub_ %, imports por librería, débiles, PAC |
+| 3 | Clases | categorías que sustituyen métodos, +load, Swift/C++ |
+| 4 | Funciones | huecos sin analizar, funciones recuperadas, gigantes |
+| 5 | Strings | categorías, secretos (base64/JWT decodificados), **strings cifradas con XOR de 1 byte (descifradas)**, huérfanas, escondidas entre relleno |
+| 6 | Grafo de llamadas | fan-in/out, subsistemas, profundidad desde main, recursión (SCC) |
+| 7 | Puntos de entrada | LC_MAIN, constructores, +load/+initialize, callbacks, delegates, secuencia de arranque |
+| 8 | Recursos | ficheros embebidos por cabecera (PNG, ZIP, SQLite, Mach-O, PEM…), blobs base64 |
+| 9 | Criptografía | constantes (AES, SHA, MD5, ChaCha, CRC32, curvas…), APIs con sitio de llamada, **parámetros de CCCrypt leídos de los registros** (AES-256-CBC…), **claves/IV embebidos**, PEM |
+| 10 | Red | mapa de endpoints (URL/dominio/IP/WebSocket), pila de red, método/cabeceras/User-Agent, **TLS pinning**, ATS |
+| 11 | Persistencia | Keychain, NSUserDefaults (+claves), SQLite, NSKeyedArchiver, Core Data, rutas |
+| 12 | Alteraciones de control | swizzling, dlopen/dlsym (**APIs ocultas tras dlsym**), anti-debug, **syscalls inline `svc #0x80` con número**, jailbreak/Frida, mprotect, enumeración de imágenes |
+| 13 | Ofuscación | control-flow flattening, VM, **rutinas de descifrado XOR**, predicados opacos (rama siempre/nunca), `udf` dentro de funciones, cadenas de thunks, confusión de símbolos, tablas de punteros mezclados, secciones custom/alta entropía |
+| 14 | Informe | resumen en 5 puntos, **puntuación de dificultad 1–10 con motivos**, inventario de secretos y endpoints |
+
+Informe exportable en **HTML autocontenido** (imprimible a PDF), Markdown y JSON.
+Fixture de verificación `fixtures/Audit_arm64` con 26 técnicas plantadas: las detecta
+todas sin falsos positivos en los demás fixtures. Binario de 34 MB: 0,3 s.
+
+```bash
+reva audit App                         # resumen en pantalla con progreso por etapa
+reva audit App --format html -o informe.html
+```
+
+## Iteración 4 — App de escritorio ✅
+
+| Pieza | Estado |
+|---|---|
+| App nativa Tauri 2 con **icono propio** (prisma sobre código) · `.msi`/`.exe`/`.dmg`/`.AppImage`/`.deb` | ✅ (`.deb` generado y probado aquí; el resto vía script/CI) |
+| Abrir con diálogo nativo, **arrastrar y soltar**, o por línea de comandos (`reva-desktop fichero`) | ✅ |
+| Panel de estructura: **clases → métodos → IMP**, funciones (paginadas, 160k+), segmentos/secciones, imports | ✅ |
+| Desensamblado **virtualizado** anotado: destinos clicables, `loc_`, msgSend resuelto, ivars, comentarios | ✅ |
+| Cabecera de función con **llamantes y llamados** navegables | ✅ |
+| **Inspector**: dirección, función+offset, sección, string, msgSend, ivar, bytes, xrefs | ✅ |
+| **Búsqueda global** (funciones, métodos, strings, imports, clases, símbolos, direcciones) — 26 ms sobre ~195k entradas | ✅ |
+| Pestañas: Desensamblado · Funciones · Strings (por categoría) · Clases · Info (tiempos y diagnósticos) | ✅ |
+| Atajos IDA: `G` ir a · `X` xrefs · `N` renombrar · `;` comentar · `Enter` seguir · `Esc`/`Alt+←→` historial · `Ctrl+K` buscar · `Ctrl+E` exportar · `Ctrl+O` abrir | ✅ |
+| **Renombrar** se propaga a todas las llamadas, la búsqueda y las listas | ✅ |
+| Exportar desde la app (clase/prefijo/función/todo · md/txt/json/html) | ✅ |
+
+Probado con la app real (WebKitGTK bajo Xvfb, clics y teclado reales): abrir, navegar
+clases → métodos, buscar, ir a, xrefs, renombrar, strings, info; y con el binario de
+34 MB (162.176 funciones, carga en 2,2 s, scroll fluido).
+
+(Persistencia, diff y emulación: ver iteración 8.)
+
+
+## Estado: Iteraciones 1, 2 y 3 completadas ✅
+
+### Iteración 3 — Exportador "todo en uno"
+
+```bash
+reva export App --class AuthGateViewController --depth 2              # → App_AuthGateViewController.md
+reva export App --prefix "-[AuthGateViewController" --format html     # HTML navegable
+reva export App --function _main --function _dispatch --depth 3 -o x.txt
+reva export App --range 0x100004000-0x100004114 --format json
+reva export App --contains Network --depth 1
+reva export App --all --format txt -o todo.txt                        # binario completo
+```
+
+| Pieza | Estado |
+|---|---|
+| Selección por **prefijo**, **clase** (con categorías, `+` y `-`), texto, **rango**, funciones concretas o **todo** | ✅ |
+| **Dependencias de N niveles** (llamadas directas, tail calls e IMPs resueltos de `objc_msgSend`); los thunks se siguen sin gastar nivel | ✅ |
+| Por función: llamantes, llamados, `msgSend` resueltos, strings, **datos con su valor resuelto** (`sel "x"`, `class X`, `&_printf`, bytes, zerofill), ivars y desensamblado anotado | ✅ |
+| Global: **índice**, strings con quién las usa, imports usados, selectores, clases y grafo de llamadas | ✅ |
+| **txt** (estilo IDA) · **Markdown** (con grafo mermaid) · **JSON** · **HTML** navegable (índice filtrable, enlaces a funciones e instrucciones) | ✅ |
+
+Verificado: enlaces internos de Markdown/HTML 100% válidos, HTML bien formado,
+JSON con ida y vuelta, salida determinista byte a byte (`tools/check_export.py` + tests).
+Rendimiento: exportar 162.176 funciones (34 MB) tarda ~5–6 s en cualquier formato.
+Ejemplos generados en `examples/`.
+
+### Iteración 2 — Disassembly, funciones, strings y xrefs
+
+| Pieza | Estado |
+|---|---|
+| Decoder ARM64 con **semántica propia** (flujo, ADRP/ADD/LDR, registros escritos, PAC) + texto vía `yaxpeax-arm` (Rust puro) | ✅ |
+| Verificado contra **Capstone**: 27.122 instrucciones reales + 60.000 encodings aleatorios, 0 discrepancias | ✅ |
+| Funciones: entry, símbolos, exports, `LC_FUNCTION_STARTS`, IMPs ObjC, `__mod_init_func`, llamadas, tail calls, punteros en datos, prólogos en huecos | ✅ |
+| CFG por función, **jump tables** (`adr`/`ldrb`/`add …, lsl #2`/`br`) con cota del `cmp`, **noreturn** por punto fijo, **thunks** con cadena resuelta | ✅ |
+| **Stubs** (`__stubs`, `__auth_stubs`) y **selector stubs** (`__objc_stubs`, `objc_msgSend$sel`) nombrados | ✅ |
+| **Resolución de `objc_msgSend`** a `-[Clase sel]` **y a su IMP**: `self` (también vía x19), `[super …]`, `objc_alloc`, `[[X alloc] init]`, clases por classref, implementador único | ✅ |
+| **Accesos a ivars** anotados (`self->_attempts`, lectura/escritura) | ✅ |
+| Strings: C-strings, CFStrings (ASCII/UTF-16), strings en datos; clasificadas (url, dominio, ruta, formato, base64, alta entropía, error…) con xrefs | ✅ |
+| Xrefs: call, tailcall, msgSend, switch, read, write, addr, ptr (datos) | ✅ |
+| Cobertura del análisis con huecos | ✅ |
+| CLI: `functions`, `disasm`, `strings`, `xrefs`, `stubs` | ✅ |
+
+Verificado contra `llvm-objdump` (`tools/crosscheck_code.py`): cada instrucción
+cubierta por una función, cada `bl` a stub con el mismo nombre, cada literal y
+cada selector con el mismo valor, en 7 binarios (incluido uno *stripped* y sin
+`LC_FUNCTION_STARTS`). Las 4 variantes de App dan exactamente las mismas 15 funciones.
+
+Rendimiento: binario de 34 MB, 162.176 funciones, cobertura 100% → análisis completo en ~1,7 s.
+
+### Iteración 1 — Core Mach-O
+
+| Pieza | Estado |
+|---|---|
+| Fat / universal (`fat_arch` y `fat_arch_64`, sin confundir `.class` de Java) | ✅ |
+| Cabecera 32/64, little/big endian, arm64 / arm64e / x86_64 / armv7 | ✅ |
+| Load commands (40+ tipos), segmentos y secciones con validación de layout | ✅ |
+| **Chained fixups**: los 12 formatos de puntero, incl. arm64e con PAC (clave, diversidad, addrDiv) y USERLAND24 | ✅ |
+| Imports de chained fixups (formatos 1, 2 y 3; ordinales especiales) | ✅ |
+| Binds clásicos (opcodes bind / weak / lazy) para binarios pre-iOS 15 | ✅ |
+| Símbolos `nlist`, export trie, `LC_FUNCTION_STARTS` | ✅ |
+| **ObjC**: classlist → class_t → class_ro_t → method lists **absolutas y relativas** → IMP | ✅ |
+| Metaclases (métodos `+`), ivars con offset real, propiedades, protocolos, categorías | ✅ |
+| Superclases y categorías sobre clases **externas** (`NSObject`, `NSString`) | ✅ |
+| Detección de categorías que **sobrescriben** métodos de la clase | ✅ |
+| Clases non-lazy (`+load`), demangling Swift legacy (`_TtC…`) | ✅ |
+| CLI `reva` con salida de texto y JSON | ✅ |
+
+### Verificación
+
+* **Cruzada contra LLVM** (`tools/crosscheck.py`): cada fixup se compara con
+  `llvm-objdump --dyld-info` / `--bind`, y cada IMP con la dirección del símbolo
+  `-[Clase sel]` de `llvm-nm`. Resultado actual: **0 discrepancias** en todos los fixtures.
+* Fixtures reales generados con clang 20 + ld64.lld 20 (`fixtures/src/build.sh`):
+  chained absoluto, chained relativo, binds clásicos, fat (x86_64 + arm64) y un
+  binario de estrés (600 clases, cadenas multi-página).
+* **Fuzzing por mutación**: 20.000 binarios corruptos por ejecución de tests, sin
+  pánicos y con la memoria acotada. Ya encontró y se corrigió un OOM real
+  (una sección con `size` gigante).
+* Cero `unwrap`/`expect`/`panic` en código de producción (lints `deny` del workspace).
+
+### Rendimiento medido
+
+| Binario | Tamaño | Clases | Métodos | Fixups | `reva info` |
+|---|---|---|---|---|---|
+| Big (generado) | 34 MB | 15.000 | 162.176 | 557.014 | **0,56 s** |
+
+Todos verificados 1:1 contra LLVM.
+
+## Uso
+
+```bash
+# Linux / WSL
+cargo build --release
+./target/release/reva info     Fichero.dylib            # resumen + clases + métodos con IMP
+./target/release/reva info     App --arch arm64 --types # con type encodings
+./target/release/reva classes  App --filter Auth --tree # jerarquía
+./target/release/reva fixups   App --limit 50           # chained fixups resueltos (con PAC)
+./target/release/reva sections App
+./target/release/reva symbols  App --imports
+./target/release/reva dylibs   App
+./target/release/reva info     App --json > info.json   # todo en JSON
+
+# Iteración 2
+./target/release/reva functions App                         # funciones, origen, llamantes, cobertura
+./target/release/reva disasm    App "-[AuthGateViewController beginInitialValidation]"
+./target/release/reva disasm    App 0x100004350             # por dirección
+./target/release/reva disasm    App _main --count 20        # lineal
+./target/release/reva disasm    App --all > app.asm         # todo el binario
+./target/release/reva strings   App --category url          # url, domain, path, format, base64, entropy, error…
+./target/release/reva xrefs     App 0x1000045b6             # quién usa esta string/función
+./target/release/reva stubs     App
+```
+
+Tests y verificación:
+
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets
+python3 tools/crosscheck.py      ./target/release/reva fixtures/*.dylib   # fixups + IMPs (llvm-objdump / llvm-nm)
+python3 tools/crosscheck_code.py ./target/release/reva fixtures/App_arm64*  # código vs llvm-objdump
+python3 tools/check_export.py examples/*                                     # enlaces/estructura de exports
+fixtures/src/build.sh    # regenerar fixtures (clang-20 + ld64.lld-20)
+```
+
+## Arquitectura
+
+```
+crates/
+  reva-core/    tipos comunes: Arch, Va, Diagnostics (errores recuperables)
+  reva-macho/   reader (lectura con límites) · header · fat · commands
+                fixups (chained) · dyld_info (binds) · symbols · image · objc
+                foreign (ELF/PE con goblin → mismo modelo)
+  reva-arch/    arm64: decode (semántica desde bits) · render (yaxpeax) · x86 (yaxpeax-x86)
+  reva-analysis/ code · stubs · functions (CFG, jump tables, noreturn, thunks)
+                dataflow (valores, objc_msgSend, ivars) · strings · listing
+  reva-export/  build (selección + dependencias + valores) · render (txt/md/json/html)
+  reva-audit/   ANALIZAR TODO: stages (14 etapas) · crypto (firmas y librerías) · codesign · report
+  reva-engine/  session (binario abierto) · rpc (API de consulta común) · script (host Python)
+  reva-graph/   layout de grafos por capas (CFG y llamadas)
+  reva-diff/    diff entre versiones (emparejado, strings, clases, claves, lado a lado)
+  reva-emu/     emulador ARM64 de enteros (funciones y sitios de llamada)
+  reva-decomp/  decompilador ARM64 → pseudo-C (lift · liveness · simbólico · estructuración)
+  reva-db/      SQLite: nombres, comentarios y notas por SHA-256
+                python/ (paquete reva + idc/idautils/idaapi/ida_* compatibles)
+apps/desktop/src-tauri/   app Tauri 2: session (self_cell) · api (pura, testeada) · comandos
+ui/                       React 18 + TS + Vite + Tailwind + Zustand (Disasm, Structure, Inspector…)
+scripts/                  build-windows.cmd/.ps1 · build-linux.sh
+.github/workflows/        release.yml (instaladores Windows/macOS/Linux)
+assets/                   icono fuente (SVG)
+  reva-cli/     binario `reva`
+fixtures/       Mach-O reales + fuentes y build.sh
+tools/          crosscheck.py (verificación contra LLVM)
+```
+
+Principio clave: **el parser nunca aborta por culpa del binario**. Lo que no
+entiende lo registra como `Diagnostic` y sigue. Un binario ofuscado o corrupto
+se analiza igualmente, y todo `count`/`size` leído del fichero se acota a los
+bytes que existen de verdad.
+
+## Hoja de ruta (con mejoras sobre el spec original)
+
+1. ~~Iteración 2~~ ✅ (con la resolución de `objc_msgSend` y los accesos a ivars).
+2. ~~Iteración 3~~ ✅ Exportador (txt/md/json/html).
+   ~~Iteración 4~~ ✅ App de escritorio. ~~Iteración 5~~ ✅ ANALIZAR TODO.
+   ~~Iteración 6~~ ✅ Python compatible con IDAPython. ~~Iteración 7~~ ✅ Grafos.
+   ~~Iteración 8~~ ✅ Diff + ofuscación con emulación + persistencia SQLite.
+3. ~~Motor como servicio~~ ✅ API común (`reva-engine::rpc`) para GUI, CLI, Python y
+   **servidor MCP** (`reva mcp`).
+4. ~~Base de datos por hash~~ ✅ SQLite por SHA-256 (nombres, comentarios, notas).
+5. ~~Diff anclado en ObjC~~ ✅ nombre → hash normalizado → llamadas → firma → parecido.
+6. ~~Emulación~~ ✅ emulador ARM64 propio en Rust (sin dependencias C), validado
+   contra ejecución nativa.
+
+7. ~~Decompilador~~ ✅ pseudo-C ARM64. ~~ELF/PE~~ ✅ (ARM64 y x86-64). ~~Swift~~ ✅
+   (nombres y metadatos).
+
+Ideas siguientes: decompilador x86-64, tipos en el pseudo-C (structs desde ivars/Swift),
+reconocimiento de división por constantes (`% 3`), diff de grafos con resaltado en el CFG.

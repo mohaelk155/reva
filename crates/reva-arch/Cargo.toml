@@ -1,0 +1,20 @@
+[package]
+name = "reva-arch"
+description = "Decodificación ARM64 de Reva: semántica propia (flujo, referencias, registros) + texto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+serde.workspace = true
+yaxpeax-arm.workspace = true
+yaxpeax-arch.workspace = true
+yaxpeax-x86.workspace = true
+
+[dev-dependencies]
+capstone.workspace = true
+reva-macho.workspace = true
+
+[lints]
+workspace = true

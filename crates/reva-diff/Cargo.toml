@@ -1,0 +1,18 @@
+[package]
+name = "reva-diff"
+description = "Diff entre dos versiones de un binario: funciones, strings, clases, constantes y claves"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-arch.workspace = true
+reva-analysis.workspace = true
+reva-audit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

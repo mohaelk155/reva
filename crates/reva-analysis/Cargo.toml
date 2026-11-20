@@ -1,0 +1,20 @@
+[package]
+name = "reva-analysis"
+description = "Análisis de Reva: funciones, CFG, xrefs, strings y resolución de objc_msgSend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-arch.workspace = true
+serde.workspace = true
+symbolic-demangle.workspace = true
+symbolic-common.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

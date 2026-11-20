@@ -1,0 +1,313 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe · Audit_arm64</title><style>
+:root{--bg:#0f1115;--panel:#161a22;--fg:#d6dbe4;--mut:#7d8697;--acc:#5aa2ff;--bd:#252b37;--hi:#ff6b6b;--me:#f0a35e;--lo:#e8d07d;--in:#6cb6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;border-bottom:1px solid var(--bd);padding-bottom:6px;margin-top:36px}
+.meta{color:var(--mut);font-size:13px}code,.mono{font:12.5px ui-monospace,Menlo,Consolas,monospace}
+.score{display:flex;gap:24px;align-items:center;background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:16px 20px;margin:18px 0}
+.big{font-size:44px;font-weight:700;color:var(--acc)}
+.sum li{margin:4px 0}
+table{border-collapse:collapse;margin:10px 0;font-size:13px;width:100%}td,th{border:1px solid var(--bd);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.f{border:1px solid var(--bd);border-left:4px solid var(--in);border-radius:8px;padding:10px 14px;margin:10px 0;background:#12151b}
+.f.high{border-left-color:var(--hi)}.f.medium{border-left-color:var(--me)}.f.low{border-left-color:var(--lo)}
+.f h4{margin:0 0 4px;font-size:14.5px}.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:#232a38;margin-right:4px}
+.undo{margin-top:6px;padding:6px 10px;background:#122019;border-radius:6px;font-size:13px}
+.ev{margin:6px 0 0 0;padding-left:18px;font-size:12.5px}.ev code{color:var(--acc)}
+nav.toc a{color:var(--acc);text-decoration:none;margin-right:12px;font-size:13px}
+@media print{body{background:#fff;color:#000}.f,.score,th{background:#fff}main{max-width:none}}
+</style></head><body><main>
+<h1>Informe de análisis · Audit_arm64</h1><div class="meta">Reva 0.1.0 · arm64 · MH_EXECUTE · 29 hallazgos · 2 ms</div>
+<div class="score"><div class="big">10.0<span class="meta">/10</span></div><div><b>Dificultad de análisis</b><div class="meta">+1.5 anti-debug (ptrace/sysctl) · +1.0 syscalls inline (svc) · +0.5 APIs sensibles ocultas tras dlsym · +1.0 detección de jailbreak · +0.5 detección de Frida/hooking · +0.5 comprobación de imágenes cargadas · +1.5 control-flow flattening · +1.0 strings/datos cifrados con XOR · +0.5 predicados opacos · +0.5 tablas/datos cifrados · +1.0 TLS pinning</div></div></div>
+<h2>Resumen ejecutivo</h2><ul class="sum"><li>Qué es: MH_EXECUTE arm64 para iOS 15.0; 22 funciones, 3 clases ObjC y 32 strings.</li><li>Arquitectura: clases principales SecureStore (4 métodos), Swizzler (3 métodos), ApiClient (3 métodos); librerías detectadas: OpenSSL 1.1.1w, CommonCrypto, Security.framework, SQLite, Substrate/ElleKit, Frida.</li><li>Red: 4 endpoints vía NSURLSession, Sockets BSD; con TLS pinning.</li><li>Cripto y datos: algoritmos AES, SHA-256; 2 claves/IV embebidos probables; 1 PEM; persistencia: Keychain, NSKeyedArchiver, NSUserDefaults, SQLite.</li><li>Protecciones: anti-debug (ptrace/sysctl), syscalls inline (svc), APIs sensibles ocultas tras dlsym, detección de jailbreak, detección de Frida/hooking, comprobación de imágenes cargadas, control-flow flattening, strings/datos cifrados con XOR, predicados opacos, tablas/datos cifrados, TLS pinning — puntuación de dificultad 10.0/10.</li></ul>
+<nav class="toc"><a href="#e1">1. Formato y estructura (1)</a><a href="#e2">2. Símbolos y exportaciones (0)</a><a href="#e3">3. Clases y objetos (1)</a><a href="#e4">4. Funciones y flujo de control (0)</a><a href="#e5">5. Strings y referencias (2)</a><a href="#e6">6. Grafo de llamadas (0)</a><a href="#e7">7. Puntos de entrada (1)</a><a href="#e8">8. Recursos y assets (1)</a><a href="#e9">9. Criptografía y secretos (6)</a><a href="#e10">10. Red y endpoints (1)</a><a href="#e11">11. Persistencia (1)</a><a href="#e12">12. Alteraciones de control (9)</a><a href="#e13">13. Detección de ofuscación (6)</a><a href="#e14">14. Informe consolidado (0)</a></nav>
+<h2 id="e1">1. Formato y estructura <span class="meta">· 0.6 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Fichero</td><td>Audit_arm64</td></tr><tr><td class="meta" style="width:240px">Tipo</td><td>MH_EXECUTE</td></tr><tr><td class="meta" style="width:240px">Arquitectura</td><td>arm64</td></tr><tr><td class="meta" style="width:240px">Tamaño del slice</td><td>70936 bytes</td></tr><tr><td class="meta" style="width:240px">UUID</td><td>4C4C443F-5555-3144-A192-3139A285FD9E</td></tr><tr><td class="meta" style="width:240px">Plataforma</td><td>iOS 15.0 (SDK 17.0)</td></tr><tr><td class="meta" style="width:240px">Enlazado con</td><td>lld 20.1.2</td></tr><tr><td class="meta" style="width:240px">Flags</td><td>NOUNDEFS DYLDLINK TWOLEVEL PIE</td></tr><tr><td class="meta" style="width:240px">Segmentos / secciones</td><td>5 / 18</td></tr><tr><td class="meta" style="width:240px">Fixups</td><td>ChainedFixups</td></tr><tr><td class="meta" style="width:240px">Cifrado</td><td>no (cryptid=0)</td></tr><tr><td class="meta" style="width:240px">Firma</td><td>sin firma</td></tr><tr><td class="meta" style="width:240px">Librerías dinámicas</td><td>0</td></tr></table>
+<div class="f info"><h4>Sin firma de código</h4><span class="tag">gravedad info</span><span class="tag">confianza alta</span><div>No hay LC_CODE_SIGNATURE: el binario debe firmarse para ejecutarse en iOS.</div>
+</div>
+<h3>Librerías detectadas por huella (estáticas o embebidas)</h3><table><tr><th>Librería</th><th>Tipo</th><th>Versión</th><th>Evidencia</th></tr>
+<tr><td>OpenSSL</td><td>cripto/TLS</td><td>1.1.1w</td><td>OpenSSL 1.1.1w  11 Sep 2023 <span class="meta mono">0x1000049a6</span></td></tr>
+<tr><td>CommonCrypto</td><td>cripto (sistema)</td><td>—</td><td>_CCCrypt</td></tr>
+<tr><td>Security.framework</td><td>keychain/TLS (sistema)</td><td>—</td><td>_SecItemAdd</td></tr>
+<tr><td>SQLite</td><td>persistencia</td><td>—</td><td>_sqlite3_open</td></tr>
+<tr><td>Substrate/ElleKit</td><td>hooking</td><td>—</td><td>/var/jb/usr/lib/libellekit.dylib <span class="meta mono">0x100004a91</span></td></tr>
+<tr><td>Frida</td><td>instrumentación</td><td>—</td><td>frida_agent_main <span class="meta mono">0x100004ab2</span></td></tr>
+</table>
+<h2 id="e2">2. Símbolos y exportaciones <span class="meta">· 0.0 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Símbolos</td><td>101</td></tr><tr><td class="meta" style="width:240px">Locales / externos / importados</td><td>38 / 28 / 35</td></tr><tr><td class="meta" style="width:240px">Exports</td><td>28</td></tr><tr><td class="meta" style="width:240px">Function starts</td><td>22</td></tr><tr><td class="meta" style="width:240px">Funciones sin nombre (sub_)</td><td>0 de 22</td></tr><tr><td class="meta" style="width:240px">Nombradas desde metadatos ObjC</td><td>0</td></tr><tr><td class="meta" style="width:240px">Chained fixups</td><td>56 rebases, 53 binds, 35 imports (DYLD_CHAINED_PTR_64)</td></tr><tr><td class="meta" style="width:240px">Punteros autenticados (PAC)</td><td>0</td></tr></table>
+<h3>Imports por librería</h3><table><tr><th>Librería</th><th>Nº</th><th>Ejemplos</th></tr>
+<tr><td>&lt;flat namespace&gt;</td><td>35</td><td>_CCCrypt, _CC_SHA256, _OBJC_CLASS_$_NSKeyedArchiver, _OBJC_CLASS_$_NSMutableURLRequest, _OBJC_CLASS_$_NSObject, _OBJC_CLASS_$_NSURL, _OBJC_CLASS_$_NSURLSession, _OBJC_CLASS_$_NSUserDefaults</td></tr>
+</table>
+<h2 id="e3">3. Clases y objetos <span class="meta">· 0.0 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Clases</td><td>3</td></tr><tr><td class="meta" style="width:240px">Categorías</td><td>0</td></tr><tr><td class="meta" style="width:240px">Protocolos</td><td>0</td></tr><tr><td class="meta" style="width:240px">Métodos</td><td>10</td></tr><tr><td class="meta" style="width:240px">Ivars</td><td>0</td></tr><tr><td class="meta" style="width:240px">Propiedades</td><td>0</td></tr></table>
+<div class="f low"><h4>1 métodos +load</h4><span class="tag">gravedad baja</span><span class="tag">confianza alta</span><span class="tag mono">0x10000429c</span><div>Se ejecutan al cargar la imagen, antes de main: lugar habitual para hooks y comprobaciones tempranas.</div>
+<ul class="ev"><li><code>0x10000429c</code> +[Swizzler load]</li></ul>
+</div>
+<h3>Clases</h3><table><tr><th>Clase</th><th>Superclase</th><th>Métodos</th><th>Ivars</th><th>Protocolos</th><th>Notas</th></tr>
+<tr><td>SecureStore <span class="meta mono">0x10000c280</span></td><td>NSObject</td><td>4</td><td>0</td><td></td><td></td></tr>
+<tr><td>Swizzler <span class="meta mono">0x10000c230</span></td><td>NSObject</td><td>3</td><td>0</td><td></td><td>+load</td></tr>
+<tr><td>ApiClient <span class="meta mono">0x10000c2d0</span></td><td>NSObject</td><td>3</td><td>0</td><td></td><td></td></tr>
+</table>
+<h2 id="e4">4. Funciones y flujo de control <span class="meta">· 0.0 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Funciones</td><td>22</td></tr><tr><td class="meta" style="width:240px">Instrucciones / bloques</td><td>484 / 63</td></tr><tr><td class="meta" style="width:240px">Tamaño medio</td><td>88 bytes</td></tr><tr><td class="meta" style="width:240px">Cobertura de __text</td><td>100.0% (0 huecos)</td></tr><tr><td class="meta" style="width:240px">Thunks</td><td>3</td></tr><tr><td class="meta" style="width:240px">noreturn</td><td>0</td></tr><tr><td class="meta" style="width:240px">Jump tables (switch)</td><td>0</td></tr><tr><td class="meta" style="width:240px">Origen de la detección</td><td>entry 1 · symbol 21</td></tr></table>
+<h3>Funciones más grandes</h3><table><tr><th>Función</th><th>Tamaño</th><th>Bloques</th><th>Llamadas</th></tr>
+<tr><td>_anti_debug <span class="meta mono">0x10000413c</span></td><td>352</td><td>17</td><td>8</td></tr>
+<tr><td>_main <span class="meta mono">0x10000460c</span></td><td>308</td><td>7</td><td>9</td></tr>
+<tr><td>_flattened <span class="meta mono">0x100004024</span></td><td>252</td><td>11</td><td>0</td></tr>
+<tr><td>-[ApiClient login:] <span class="meta mono">0x10000449c</span></td><td>200</td><td>1</td><td>1</td></tr>
+<tr><td>-[SecureStore encrypt:length:out:] <span class="meta mono">0x100004368</span></td><td>176</td><td>3</td><td>3</td></tr>
+<tr><td>-[SecureStore rememberUser:] <span class="meta mono">0x100004418</span></td><td>132</td><td>1</td><td>2</td></tr>
+<tr><td>+[Swizzler load] <span class="meta mono">0x10000429c</span></td><td>100</td><td>1</td><td>4</td></tr>
+<tr><td>-[ApiClient rawSocket] <span class="meta mono">0x1000045ac</span></td><td>96</td><td>1</td><td>4</td></tr>
+<tr><td>-[ApiClient URLSession:didReceiveChallenge:completionHandler:] <span class="meta mono">0x100004564</span></td><td>72</td><td>1</td><td>3</td></tr>
+<tr><td>-[SecureStore saveToken:] <span class="meta mono">0x100004318</span></td><td>40</td><td>1</td><td>1</td></tr>
+<tr><td>-[SecureStore loadToken] <span class="meta mono">0x100004340</span></td><td>40</td><td>1</td><td>1</td></tr>
+<tr><td>_xor_decrypt <span class="meta mono">0x100004000</span></td><td>36</td><td>4</td><td>0</td></tr>
+<tr><td>_inline_syscall_exit <span class="meta mono">0x100004740</span></td><td>28</td><td>1</td><td>0</td></tr>
+<tr><td>_opaque <span class="meta mono">0x100004124</span></td><td>24</td><td>1</td><td>0</td></tr>
+<tr><td>_opaque_guard <span class="meta mono">0x10000475c</span></td><td>24</td><td>3</td><td>0</td></tr>
+</table>
+<h2 id="e5">5. Strings y referencias <span class="meta">· 0.2 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Strings (sin metadatos ObjC)</td><td>32</td></tr><tr><td class="meta" style="width:240px">CFStrings</td><td>7</td></tr><tr><td class="meta" style="width:240px">Selectores ObjC</td><td>19</td></tr></table>
+<div class="f high"><h4>String cifrada con XOR (clave 0x5a): &quot;https://secret.example.com&quot;</h4><span class="tag">gravedad alta</span><span class="tag">confianza alta</span><span class="tag mono">0x100004944</span><div>El texto almacenado &quot;2..*)`uu)?9(?.t?&quot;;7*6?t957&quot; es ilegible; descifrado con XOR 0x5a da &quot;https://secret.example.com&quot;.</div>
+<ul class="ev"><li><code>0x100004944</code> &quot;2..*)`uu)?9(?.t?&quot;;7*6?t957&quot; ← _main+0x28</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Aplica XOR 0x5a a los bytes en 0x100004944. Busca la rutina que los descifra entre los usuarios de la string (etapa 13).</div>
+</div>
+<div class="f medium"><h4>Posible secreto: &quot;eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIsImV4cCI6…&quot;</h4><span class="tag">gravedad media</span><span class="tag">confianza media</span><span class="tag mono">0x1000049f6</span><div>Parece JSON/JWT en base64. Decodificado: {&quot;user&quot;:&quot;demo&quot;,&quot;role&quot;:&quot;admin&quot;,&quot;exp&quot;:1999999999}</div>
+<ul class="ev"><li><code>0x1000049f6</code> &quot;eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIsImV4cCI6MTk5OTk5OTk5OX0=&quot; ← _main+0x88</li></ul>
+</div>
+<h3>Strings por categoría</h3><table><tr><th>Categoría</th><th>Nº</th><th>Ejemplos</th></tr>
+<tr><td>url</td><td>2</td><td>&quot;fallback 203.0.113.77:9001 wss://ws.audi…&quot;, &quot;https://api.audit-demo.com/v2/auth/login&quot;</td></tr>
+<tr><td>domain</td><td>1</td><td>&quot;telemetry.audit-demo.net&quot;</td></tr>
+<tr><td>path</td><td>5</td><td>&quot;/usr/lib/libSystem.B.dylib&quot;, &quot;/Applications/Cydia.app&quot;, &quot;/usr/sbin/sshd&quot;, &quot;/var/jb/usr/lib/libellekit.dylib&quot;</td></tr>
+<tr><td>format</td><td>4</td><td>&quot;%s&quot;, &quot;%s %d %d %d⏎&quot;, &quot;%p %p %p %p %p %s %s⏎&quot;, &quot;%d %d&quot;</td></tr>
+<tr><td>base64</td><td>1</td><td>&quot;eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIs…&quot;</td></tr>
+<tr><td>text</td><td>19</td><td>&quot;2..*)`uu)?9(?.t?&quot;;7*6?t957&quot;, &quot;-----BEGIN PUBLIC KEY-----⏎MFkwEwYHKoZIz…&quot;, &quot;OpenSSL 1.1.1w  11 Sep 2023&quot;, &quot;sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…&quot;</td></tr>
+</table>
+<h2 id="e6">6. Grafo de llamadas <span class="meta">· 0.0 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Nodos / aristas</td><td>22 / 10</td></tr><tr><td class="meta" style="width:240px">Raíces (sin llamantes locales)</td><td>12</td></tr><tr><td class="meta" style="width:240px">Hojas (no llaman a nada local)</td><td>18</td></tr><tr><td class="meta" style="width:240px">Subsistemas (componentes con ≥2 funciones)</td><td>1</td></tr><tr><td class="meta" style="width:240px">Alcanzables desde main</td><td>11 funciones · profundidad máx. 4</td></tr><tr><td class="meta" style="width:240px">Ciclos de recursión</td><td>0</td></tr></table>
+<h3>Más llamadas (fan-in)</h3><table><tr><th>Función</th><th>Llamantes</th><th>Llama a</th></tr>
+<tr><td>_xor_decrypt <span class="meta mono">0x100004000</span></td><td>1</td><td>0</td></tr>
+<tr><td>_flattened <span class="meta mono">0x100004024</span></td><td>1</td><td>0</td></tr>
+<tr><td>_opaque <span class="meta mono">0x100004124</span></td><td>1</td><td>0</td></tr>
+<tr><td>_anti_debug <span class="meta mono">0x10000413c</span></td><td>1</td><td>0</td></tr>
+<tr><td>_inline_syscall_exit <span class="meta mono">0x100004740</span></td><td>1</td><td>0</td></tr>
+<tr><td>_opaque_guard <span class="meta mono">0x10000475c</span></td><td>1</td><td>0</td></tr>
+<tr><td>_udf_trick <span class="meta mono">0x100004774</span></td><td>1</td><td>0</td></tr>
+<tr><td>_thunk_a <span class="meta mono">0x100004784</span></td><td>1</td><td>1</td></tr>
+<tr><td>_thunk_b <span class="meta mono">0x100004788</span></td><td>1</td><td>1</td></tr>
+<tr><td>_thunk_c <span class="meta mono">0x10000478c</span></td><td>1</td><td>1</td></tr>
+</table>
+<h3>Más llamadoras (fan-out)</h3><table><tr><th>Función</th><th>Llama a</th><th>Llamantes</th></tr>
+<tr><td>_main <span class="meta mono">0x10000460c</span></td><td>7</td><td>0</td></tr>
+<tr><td>_thunk_a <span class="meta mono">0x100004784</span></td><td>1</td><td>1</td></tr>
+<tr><td>_thunk_b <span class="meta mono">0x100004788</span></td><td>1</td><td>1</td></tr>
+<tr><td>_thunk_c <span class="meta mono">0x10000478c</span></td><td>1</td><td>1</td></tr>
+</table>
+<h3>Subsistemas más grandes</h3><table><tr><th>Funciones</th><th>Ejemplos</th></tr>
+<tr><td>11</td><td>_xor_decrypt, _flattened, _opaque, _anti_debug, _main</td></tr>
+</table>
+<h2 id="e7">7. Puntos de entrada <span class="meta">· 0.0 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Puntos de entrada</td><td>2</td></tr></table>
+<div class="f low"><h4>1 rutinas se ejecutan antes de main</h4><span class="tag">gravedad baja</span><span class="tag">confianza alta</span><span class="tag mono">0x10000429c</span><div>Constructores y +load: aquí suelen ir hooks, anti-debug y comprobaciones de integridad.</div>
+<ul class="ev"><li><code>0x10000429c</code> +load: +[Swizzler load]</li></ul>
+</div>
+<h3>Puntos de entrada</h3><table><tr><th>Tipo</th><th>Función</th><th>Cuándo se ejecuta</th></tr>
+<tr><td>LC_MAIN</td><td>_main <span class="meta mono">0x10000460c</span></td><td>al arrancar el proceso</td></tr>
+<tr><td>+load</td><td>+[Swizzler load] <span class="meta mono">0x10000429c</span></td><td>al registrar la clase, antes de main</td></tr>
+</table>
+<h3>Secuencia de arranque (journey)</h3><table><tr><th>Origen</th><th>Función</th><th>Llama a (nivel 1 → 2)</th></tr>
+<tr><td>main</td><td>_main <span class="meta mono">0x10000460c</span></td><td>_xor_decrypt · _flattened · _opaque · _anti_debug → [_mprotect, _dlsym, _access, _printf] · _inline_syscall_exit · _udf_trick · _thunk_a → [_thunk_b] · _printf · ___stack_chk_fail</td></tr>
+<tr><td>+load</td><td>+[Swizzler load] <span class="meta mono">0x10000429c</span></td><td>_method_exchangeImplementations · _class_getInstanceMethod · _sel_registerName · _objc_getClass</td></tr>
+</table>
+<h2 id="e8">8. Recursos y assets <span class="meta">· 0.1 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Info.plist embebido</td><td>no (en una app está en el bundle, junto al ejecutable)</td></tr><tr><td class="meta" style="width:240px">Recursos referenciados</td><td>2</td></tr></table>
+<div class="f info"><h4>1 ficheros o bloques embebidos en el binario</h4><span class="tag">gravedad info</span><span class="tag">confianza alta</span><span class="tag mono">0x10000492c</span><div>Datos con cabecera de fichero conocida dentro de secciones de datos.</div>
+<ul class="ev"><li><code>0x10000492c</code> imagen PNG en __TEXT,__const</li></ul>
+</div>
+<h3>Ficheros/datos embebidos</h3><table><tr><th>Dirección</th><th>Tipo</th><th>Sección</th><th>Usado en</th></tr>
+<tr><td>0x10000492c <span class="meta mono">0x10000492c</span></td><td>imagen PNG</td><td>__TEXT,__const</td><td>_main+0x98</td></tr>
+</table>
+<h3>Blobs base64 decodificados</h3><table><tr><th>String</th><th>Decodificado</th><th>Usado en</th></tr>
+<tr><td>eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIs… <span class="meta mono">0x1000049f6</span></td><td>{&quot;user&quot;:&quot;demo&quot;,&quot;role&quot;:&quot;admin&quot;,&quot;exp&quot;:1999999999}</td><td>_main+0x88</td></tr>
+</table>
+<h3>Recursos referenciados desde el código</h3><table><tr><th>Recurso</th><th>Usado en</th></tr>
+<tr><td>/usr/lib/libSystem.B.dylib <span class="meta mono">0x100004a45</span></td><td>_anti_debug+0x3c</td></tr>
+<tr><td>/var/jb/usr/lib/libellekit.dylib <span class="meta mono">0x100004a91</span></td><td>_anti_debug+0xec</td></tr>
+</table>
+<h2 id="e9">9. Criptografía y secretos <span class="meta">· 0.1 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Llamadas a APIs criptográficas</td><td>2</td></tr><tr><td class="meta" style="width:240px">Librería OpenSSL</td><td>1.1.1w</td></tr><tr><td class="meta" style="width:240px">Librería CommonCrypto</td><td>detectada</td></tr><tr><td class="meta" style="width:240px">Algoritmos por constantes</td><td>AES, SHA-256</td></tr></table>
+<div class="f high"><h4>Posible IV/nonce embebida: _kIV (16 bytes)</h4><span class="tag">gravedad alta</span><span class="tag">confianza media</span><span class="tag mono">0x10000491c</span><div>Datos de alta entropía (4.00 bits/byte) usados por -[SecureStore encrypt:length:out:] junto a APIs criptográficas.</div>
+<ul class="ev"><li><code>0x10000491c</code> 10 32 54 76 98 ba dc fe 01 23 45 67 89 ab cd ef</li><li><code>0x1000043c4</code> referenciada en -[SecureStore encrypt:length:out:]+0x5c</li></ul>
+</div>
+<div class="f high"><h4>Posible clave embebida: _kEmbeddedKey (32 bytes)</h4><span class="tag">gravedad alta</span><span class="tag">confianza media</span><span class="tag mono">0x1000048fc</span><div>Datos de alta entropía (4.94 bits/byte) usados por -[SecureStore encrypt:length:out:] junto a APIs criptográficas.</div>
+<ul class="ev"><li><code>0x1000048fc</code> 9f 3a c1 58 7e 02 d4 b9 61 ee 13 8c 47 f5 2a 90 bd 06 7f c3 58 e1 24 9a 3b d8 6c 15 a7 4e f2 81</li><li><code>0x1000043bc</code> referenciada en -[SecureStore encrypt:length:out:]+0x54</li></ul>
+</div>
+<div class="f medium"><h4>Clave pública/certificado embebido (PEM)</h4><span class="tag">gravedad media</span><span class="tag">confianza alta</span><span class="tag mono">0x10000495f</span><div>Material criptográfico en texto dentro del binario.</div>
+<ul class="ev"><li><code>0x10000495f</code> &quot;-----BEGIN PUBLIC KEY-----⏎MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample&quot; ← _main+0x78</li></ul>
+</div>
+<div class="f info"><h4>AES: S-box</h4><span class="tag">gravedad info</span><span class="tag">confianza alta</span><span class="tag mono">0x1000048bc</span><div>Constantes del algoritmo presentes en el binario: implementación propia o librería estática.</div>
+<ul class="ev"><li><code>0x1000048bc</code> AES: S-box en __TEXT,__const</li><li><code>0x1000046b8</code> usada en _main+0xac</li></ul>
+</div>
+<div class="f info"><h4>CCCrypt: cifrar con AES-CBC + PKCS7, clave de 32 bytes (AES-256)</h4><span class="tag">gravedad info</span><span class="tag">confianza media</span><span class="tag mono">0x1000043e4</span><div>Parámetros constantes leídos de los registros justo antes de la llamada.</div>
+<ul class="ev"><li><code>0x1000043e4</code> CCCrypt — -[SecureStore encrypt:length:out:]+0x7c (call)</li></ul>
+</div>
+<div class="f info"><h4>SHA-256: constantes K</h4><span class="tag">gravedad info</span><span class="tag">confianza alta</span><span class="tag mono">0x1000048dc</span><div>Constantes del algoritmo presentes en el binario: implementación propia o librería estática.</div>
+<ul class="ev"><li><code>0x1000048dc</code> SHA-256: constantes K en __TEXT,__const</li><li><code>0x1000046b0</code> usada en _main+0xa4</li></ul>
+</div>
+<h3>APIs criptográficas usadas</h3><table><tr><th>API</th><th>Qué es</th><th>Llamada desde</th></tr>
+<tr><td>CC_SHA256</td><td>CommonCrypto · SHA-256</td><td>-[SecureStore encrypt:length:out:]+0x40 <span class="meta mono">0x1000043a8</span></td></tr>
+<tr><td>CCCrypt</td><td>CommonCrypto · cifrado simétrico</td><td>-[SecureStore encrypt:length:out:]+0x7c <span class="meta mono">0x1000043e4</span></td></tr>
+</table>
+<h2 id="e10">10. Red y endpoints <span class="meta">· 0.1 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Endpoints</td><td>4</td></tr><tr><td class="meta" style="width:240px">Dominios</td><td>api.audit-demo.com, telemetry.audit-demo.net, ws.audit-demo.com</td></tr><tr><td class="meta" style="width:240px">Pila de red</td><td>NSURLSession, Sockets BSD</td></tr></table>
+<div class="f medium"><h4>TLS pinning probable</h4><span class="tag">gravedad media</span><span class="tag">confianza alta</span><span class="tag mono">0x100004564</span><div>4 señales: evaluación de confianza, extracción de clave/certificado, delegado de challenge y/o pins.</div>
+<ul class="ev"><li><code>0x100004564</code> implementa -[ApiClient URLSession:didReceiveChallenge:completionHandler:]</li><li><code>0x100004584</code> SecTrustEvaluateWithError — -[ApiClient URLSession:didReceiveChallenge:completionHandler:]+0x20 (call)</li><li><code>0x10000458c</code> SecTrustCopyKey — -[ApiClient URLSession:didReceiveChallenge:completionHandler:]+0x28 (call)</li><li><code>0x1000049c2</code> &quot;sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=&quot; ← -[ApiClient URLSession:didReceiveChallenge:completionHandler:]+0x30</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Para analizar el tráfico en un entorno propio: localiza la comparación tras SecTrust* (ver evidencias) y comprueba qué clave/hash se espera.</div>
+</div>
+<h3>Mapa de endpoints</h3><table><tr><th>Endpoint</th><th>Tipo</th><th>Usado en</th></tr>
+<tr><td>telemetry.audit-demo.net <span class="meta mono">0x100004bb6</span></td><td>dominio</td><td>-[ApiClient rawSocket]+0x10</td></tr>
+<tr><td>wss://ws.audit-demo.com/live <span class="meta mono">0x100004c12</span></td><td>WebSocket</td><td>-[ApiClient rawSocket]+0x48</td></tr>
+<tr><td>203.0.113.77:9001 <span class="meta mono">0x100004c12</span></td><td>IP</td><td>-[ApiClient rawSocket]+0x48</td></tr>
+<tr><td>https://api.audit-demo.com/v2/auth/login <span class="meta mono">0x1000080f0</span></td><td>URL</td><td>-[ApiClient login:]+0x1c</td></tr>
+</table>
+<h3>Librerías / APIs de red</h3><table><tr><th>Librería</th><th>Uso</th><th>Desde</th></tr>
+<tr><td>NSURLSession</td><td>2 llamadas</td><td>-[ApiClient login:]</td></tr>
+<tr><td>Sockets BSD</td><td>3 llamadas</td><td>-[ApiClient rawSocket]</td></tr>
+</table>
+<h3>Protocolo (HTTP)</h3><table><tr><th>Tipo</th><th>Valor</th><th>Usado en</th></tr>
+<tr><td>método</td><td>POST <span class="meta mono">0x100008110</span></td><td>-[ApiClient login:]+0x4c</td></tr>
+<tr><td>content-type</td><td>application/json <span class="meta mono">0x100008130</span></td><td>-[ApiClient login:]+0x60</td></tr>
+<tr><td>cabecera</td><td>Content-Type <span class="meta mono">0x100008150</span></td><td>-[ApiClient login:]+0x68</td></tr>
+<tr><td>user-agent</td><td>AuditDemo/2.4 (iPhone; iOS 17.0) <span class="meta mono">0x100008170</span></td><td>-[ApiClient login:]+0x7c</td></tr>
+<tr><td>cabecera</td><td>User-Agent <span class="meta mono">0x100008190</span></td><td>-[ApiClient login:]+0x84</td></tr>
+</table>
+<h2 id="e11">11. Persistencia <span class="meta">· 0.1 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Operaciones de persistencia</td><td>6</td></tr></table>
+<div class="f info"><h4>Usa el Keychain (2 llamadas)</h4><span class="tag">gravedad info</span><span class="tag">confianza alta</span><span class="tag mono">0x100004330</span><div>Desde: -[SecureStore loadToken], -[SecureStore saveToken:]</div>
+<ul class="ev"><li><code>0x100004330</code> SecItemAdd — -[SecureStore saveToken:]+0x18 (call)</li><li><code>0x100004354</code> SecItemCopyMatching — -[SecureStore loadToken]+0x14 (call)</li></ul>
+</div>
+<h3>Qué se guarda y dónde</h3><table><tr><th>Mecanismo</th><th>Operación</th><th>Desde</th></tr>
+<tr><td>Keychain</td><td>SecItemAdd</td><td>-[SecureStore saveToken:]+0x18 <span class="meta mono">0x100004330</span></td></tr>
+<tr><td>Keychain</td><td>SecItemCopyMatching</td><td>-[SecureStore loadToken]+0x14 <span class="meta mono">0x100004354</span></td></tr>
+<tr><td>NSUserDefaults</td><td>+[NSUserDefaults standardUserDefaults]</td><td>-[SecureStore rememberUser:]+0x24 <span class="meta mono">0x10000443c</span></td></tr>
+<tr><td>NSUserDefaults</td><td>-[? setObject:forKey:]</td><td>-[SecureStore rememberUser:]+0x3c <span class="meta mono">0x100004454</span></td></tr>
+<tr><td>SQLite</td><td>sqlite3_open</td><td>-[SecureStore rememberUser:]+0x70 <span class="meta mono">0x100004488</span></td></tr>
+<tr><td>NSKeyedArchiver</td><td>+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]</td><td>-[SecureStore rememberUser:]+0x5c <span class="meta mono">0x100004474</span></td></tr>
+</table>
+<h3>Claves de NSUserDefaults (probables)</h3><table><tr><th>Clave</th><th>Usada en</th></tr>
+<tr><td>last_user_id <span class="meta mono">0x1000080d0</span></td><td>-[SecureStore rememberUser:]+0x30</td></tr>
+</table>
+<h3>Rutas y ficheros referenciados</h3><table><tr><th>Ruta</th><th>Usada en</th></tr>
+<tr><td>/var/mobile/Containers/Data/Application/cache.sqlite <span class="meta mono">0x100004b09</span></td><td>-[SecureStore rememberUser:]+0x64</td></tr>
+</table>
+<h2 id="e12">12. Alteraciones de control <span class="meta">· 0.1 ms</span></h2>
+<div class="f high"><h4>1 syscalls inline (svc #0x80)</h4><span class="tag">gravedad alta</span><span class="tag">confianza alta</span><span class="tag mono">0x100004754</span><div>Llamadas directas al kernel sin pasar por libSystem: evitan hooks y breakpoints en las funciones de librería.</div>
+<ul class="ev"><li><code>0x100004754</code> svc en _inline_syscall_exit+0x14 — syscall 26 (ptrace)</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Pon el breakpoint en la propia instrucción svc (no en la función de librería) o emula la función.</div>
+</div>
+<div class="f high"><h4>3 APIs sensibles resueltas con dlsym</h4><span class="tag">gravedad alta</span><span class="tag">confianza alta</span><span class="tag mono">0x10000418c</span><div>Se buscan por nombre en tiempo de ejecución para esconderlas de la tabla de imports.</div>
+<ul class="ev"><li><code>0x10000418c</code> ptrace — _anti_debug+0x50 (dlsym)</li><li><code>0x10000423c</code> frida_agent_main — _anti_debug+0x100 (dlsym)</li><li><code>0x100004250</code> MSHookFunction — _anti_debug+0x114 (dlsym)</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Pon un breakpoint en dlsym (o lee los argumentos x1 en estos sitios) para ver qué se resuelve.</div>
+</div>
+<div class="f high"><h4>Detección de instrumentación/hooking (2 indicadores)</h4><span class="tag">gravedad alta</span><span class="tag">confianza alta</span><span class="tag mono">0x100004ab2</span><div>Busca Frida, Substrate u otras herramientas de hooking.</div>
+<ul class="ev"><li><code>0x100004ab2</code> &quot;frida_agent_main&quot; ← _anti_debug+0x100</li><li><code>0x100004ac3</code> &quot;MSHookFunction&quot; ← _anti_debug+0x114</li></ul>
+</div>
+<div class="f high"><h4>Detección de jailbreak (3 indicadores)</h4><span class="tag">gravedad alta</span><span class="tag">confianza alta</span><span class="tag mono">0x100004a6a</span><div>Comprueba rutas, esquemas URL o librerías típicas de dispositivos con jailbreak.</div>
+<ul class="ev"><li><code>0x100004a6a</code> &quot;/Applications/Cydia.app&quot; ← _anti_debug+0xc4</li><li><code>0x100004a82</code> &quot;/usr/sbin/sshd&quot; ← _anti_debug+0xd8</li><li><code>0x100004a91</code> &quot;/var/jb/usr/lib/libellekit.dylib&quot; ← _anti_debug+0xec</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Las comprobaciones están en las funciones que usan estas strings (ver evidencias).</div>
+</div>
+<div class="f high"><h4>Interrogación del sistema / anti-debug (2 usos)</h4><span class="tag">gravedad alta</span><span class="tag">confianza alta</span><span class="tag mono">0x100004174</span><div>Comprueba si hay un depurador (P_TRACED, puertos de excepción, ptrace). En: _anti_debug.</div>
+<ul class="ev"><li><code>0x100004174</code> sysctlbyname — _anti_debug+0x38 (call)</li><li><code>0x10000418c</code> ptrace — _anti_debug+0x50 (dlsym)</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Para depurar tu propio binario: salta o neutraliza las llamadas listadas (breakpoint en el sitio y retorno 0).</div>
+</div>
+<div class="f medium"><h4>Cambio de permisos de memoria (parcheo en runtime) (1 usos)</h4><span class="tag">gravedad media</span><span class="tag">confianza alta</span><span class="tag mono">0x100004290</span><div>Permite escribir código en memoria o crear zonas ejecutables. En: _anti_debug.</div>
+<ul class="ev"><li><code>0x100004290</code> mprotect — _anti_debug+0x154 (call)</li></ul>
+</div>
+<div class="f medium"><h4>Enumeración de imágenes cargadas (detección de inyección) (3 usos)</h4><span class="tag">gravedad media</span><span class="tag">confianza alta</span><span class="tag mono">0x1000041b4</span><div>Recorre las librerías cargadas: típico para detectar tweaks/Frida o verificar integridad. En: _anti_debug.</div>
+<ul class="ev"><li><code>0x1000041b4</code> _dyld_image_count — _anti_debug+0x78 (call)</li><li><code>0x1000041d0</code> _dyld_image_count — _anti_debug+0x94 (call)</li><li><code>0x1000041e0</code> _dyld_get_image_name — _anti_debug+0xa4 (call)</li></ul>
+</div>
+<div class="f medium"><h4>Swizzling / sustitución de métodos (1 usos)</h4><span class="tag">gravedad media</span><span class="tag">confianza alta</span><span class="tag mono">0x1000042fc</span><div>Cambia en tiempo de ejecución qué código responde a un selector. En: +[Swizzler load].</div>
+<ul class="ev"><li><code>0x1000042fc</code> method_exchangeImplementations — +[Swizzler load]+0x60 (tailcall)</li></ul>
+</div>
+<div class="f low"><h4>Carga y búsqueda dinámica de código (7 usos)</h4><span class="tag">gravedad baja</span><span class="tag">confianza alta</span><span class="tag mono">0x100004184</span><div>Símbolos y clases resueltos por nombre en tiempo de ejecución (no aparecen como imports normales). En: +[Swizzler load], _anti_debug.</div>
+<ul class="ev"><li><code>0x100004184</code> dlopen — _anti_debug+0x48 (call)</li><li><code>0x100004194</code> dlsym — _anti_debug+0x58 (call)</li><li><code>0x100004248</code> dlsym — _anti_debug+0x10c (call)</li><li><code>0x10000425c</code> dlsym — _anti_debug+0x120 (call)</li><li><code>0x1000042b0</code> objc_getClass — +[Swizzler load]+0x14 (call)</li><li><code>0x1000042c0</code> sel_registerName — +[Swizzler load]+0x24 (call)</li><li><code>0x1000042dc</code> sel_registerName — +[Swizzler load]+0x40 (call)</li></ul>
+</div>
+<h3>APIs de alteración de control</h3><table><tr><th>Grupo</th><th>API</th><th>Desde</th><th>Vía</th></tr>
+<tr><td>Swizzling / sustitución de métodos</td><td>method_exchangeImplementations</td><td>+[Swizzler load]+0x60 <span class="meta mono">0x1000042fc</span></td><td>tailcall</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>dlopen</td><td>_anti_debug+0x48 <span class="meta mono">0x100004184</span></td><td>call</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>dlsym</td><td>_anti_debug+0x58 <span class="meta mono">0x100004194</span></td><td>call</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>dlsym</td><td>_anti_debug+0x10c <span class="meta mono">0x100004248</span></td><td>call</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>dlsym</td><td>_anti_debug+0x120 <span class="meta mono">0x10000425c</span></td><td>call</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>objc_getClass</td><td>+[Swizzler load]+0x14 <span class="meta mono">0x1000042b0</span></td><td>call</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>sel_registerName</td><td>+[Swizzler load]+0x24 <span class="meta mono">0x1000042c0</span></td><td>call</td></tr>
+<tr><td>Carga y búsqueda dinámica de código</td><td>sel_registerName</td><td>+[Swizzler load]+0x40 <span class="meta mono">0x1000042dc</span></td><td>call</td></tr>
+<tr><td>Enumeración de imágenes cargadas (detección de inyección)</td><td>_dyld_image_count</td><td>_anti_debug+0x78 <span class="meta mono">0x1000041b4</span></td><td>call</td></tr>
+<tr><td>Enumeración de imágenes cargadas (detección de inyección)</td><td>_dyld_image_count</td><td>_anti_debug+0x94 <span class="meta mono">0x1000041d0</span></td><td>call</td></tr>
+<tr><td>Enumeración de imágenes cargadas (detección de inyección)</td><td>_dyld_get_image_name</td><td>_anti_debug+0xa4 <span class="meta mono">0x1000041e0</span></td><td>call</td></tr>
+<tr><td>Cambio de permisos de memoria (parcheo en runtime)</td><td>mprotect</td><td>_anti_debug+0x154 <span class="meta mono">0x100004290</span></td><td>call</td></tr>
+<tr><td>Interrogación del sistema / anti-debug</td><td>sysctlbyname</td><td>_anti_debug+0x38 <span class="meta mono">0x100004174</span></td><td>call</td></tr>
+<tr><td>Interrogación del sistema / anti-debug</td><td>ptrace</td><td>_anti_debug+0x50 <span class="meta mono">0x10000418c</span></td><td>dlsym</td></tr>
+</table>
+<h2 id="e13">13. Detección de ofuscación <span class="meta">· 0.1 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Strings descifradas por emulación</td><td>1</td></tr><tr><td class="meta" style="width:240px">Técnicas de ofuscación detectadas</td><td>6</td></tr></table>
+<div class="f high"><h4>Control-flow flattening en _flattened</h4><span class="tag">gravedad alta</span><span class="tag">confianza media</span><span class="tag mono">0x1000040a4</span><div>Bloque despachador 0x1000040a4 con 6 predecesores (4 vuelven atrás) de 11 bloques.</div>
+<ul class="ev"><li><code>0x100004024</code> función _flattened (11 bloques)</li><li><code>0x1000040a4</code> despachador ← 6 bloques</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Sigue la variable de estado: para cada bloque, calcula el siguiente estado (constante) y reconstruye las aristas directas; la emulación (iteración 8) lo automatiza.</div>
+</div>
+<div class="f medium"><h4>1 instrucciones udf dentro de funciones</h4><span class="tag">gravedad media</span><span class="tag">confianza media</span><span class="tag mono">0x100004778</span><div>Instrucciones inválidas en medio de código vivo: rompen el desensamblado lineal o esconden datos/claves entre el código.</div>
+<ul class="ev"><li><code>0x100004778</code> udf #0x4242 en _udf_trick+0x4</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Trata esos bytes como datos y sigue el flujo real (los saltos los esquivan).</div>
+</div>
+<div class="f medium"><h4>1 predicados opacos</h4><span class="tag">gravedad media</span><span class="tag">confianza alta</span><span class="tag mono">0x100004760</span><div>Saltos condicionales sobre registros constantes: una rama es código muerto puesto para confundir.</div>
+<ul class="ev"><li><code>0x100004760</code> _opaque_guard+0x4: x8=0x0 → el salto NUNCA se toma</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Sustituye el salto por incondicional (o elimina la rama muerta) al leer el código.</div>
+</div>
+<div class="f medium"><h4>1 rutinas de descifrado XOR</h4><span class="tag">gravedad media</span><span class="tag">confianza media</span><span class="tag mono">0x100004000</span><div>Bucles que leen bytes, aplican XOR y los escriben: descifrado de strings o datos en tiempo de ejecución.</div>
+<ul class="ev"><li><code>0x100004000</code> _xor_decrypt — bucle con 1 EOR + carga + guardado</li><li><code>0x10000464c</code> emulado desde _main+0x40 → &quot;https://secret.example.com&quot;</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Mira qué datos reciben (argumentos en los sitios de llamada) y aplica la misma clave; la etapa 5 ya intenta XOR de un byte automáticamente.</div>
+</div>
+<div class="f medium"><h4>Tabla de punteros mezclados con datos en __DATA,__vdata</h4><span class="tag">gravedad media</span><span class="tag">confianza media</span><span class="tag mono">0x10000c028</span><div>3 punteros y 3 valores no-puntero intercalados en una sección propia: suele ser una tabla cifrada/indexada (p. ej. punteros XOR o índices de strings).</div>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Exporta la sección y prueba a descifrar las entradas no-puntero (XOR con constantes de las funciones que la leen).</div>
+</div>
+<div class="f low"><h4>2 cadenas de thunks</h4><span class="tag">gravedad baja</span><span class="tag">confianza alta</span><span class="tag mono">0x100004784</span><div>Funciones que solo saltan a otra que solo salta…: ocultan el destino real.</div>
+<ul class="ev"><li><code>0x100004784</code> _thunk_a → … (3 saltos) → _opaque_guard</li><li><code>0x100004788</code> _thunk_b → … (2 saltos) → _opaque_guard</li></ul>
+<div class="undo"><b>Cómo deshacerlo / rodearlo:</b> Reva ya resuelve cada cadena hasta la implementación final (columna thunk→).</div>
+</div>
+<h3>Secciones no estándar</h3><table><tr><th>Sección</th><th>Tamaño</th><th>Entropía</th><th>Punteros</th><th>Otros datos</th></tr>
+<tr><td>__DATA,__vdata <span class="meta mono">0x10000c028</span></td><td>48</td><td>2.29</td><td>3</td><td>3</td></tr>
+</table>
+<h2 id="e14">14. Informe consolidado <span class="meta">· 0.1 ms</span></h2>
+<table><tr><td class="meta" style="width:240px">Hallazgos totales</td><td>29</td></tr><tr><td class="meta" style="width:240px">Puntuación de dificultad</td><td>10.0/10</td></tr></table>
+<h3>Hallazgos por gravedad</h3><table><tr><th>Gravedad</th><th>Nº</th></tr>
+<tr><td>alta</td><td>9</td></tr>
+<tr><td>media</td><td>10</td></tr>
+<tr><td>baja</td><td>4</td></tr>
+<tr><td>info</td><td>6</td></tr>
+</table>
+<h3>Protecciones detectadas</h3><table><tr><th>Técnica</th><th>Gravedad</th><th>Dónde</th></tr>
+<tr><td>Swizzling / sustitución de métodos (1 usos)</td><td>media</td><td>0x1000042fc <span class="meta mono">0x1000042fc</span></td></tr>
+<tr><td>Enumeración de imágenes cargadas (detección de inyección) (3 usos)</td><td>media</td><td>0x1000041b4 <span class="meta mono">0x1000041b4</span></td></tr>
+<tr><td>Cambio de permisos de memoria (parcheo en runtime) (1 usos)</td><td>media</td><td>0x100004290 <span class="meta mono">0x100004290</span></td></tr>
+<tr><td>Interrogación del sistema / anti-debug (2 usos)</td><td>alta</td><td>0x100004174 <span class="meta mono">0x100004174</span></td></tr>
+<tr><td>3 APIs sensibles resueltas con dlsym</td><td>alta</td><td>0x10000418c <span class="meta mono">0x10000418c</span></td></tr>
+<tr><td>1 syscalls inline (svc #0x80)</td><td>alta</td><td>0x100004754 <span class="meta mono">0x100004754</span></td></tr>
+<tr><td>Detección de jailbreak (3 indicadores)</td><td>alta</td><td>0x100004a6a <span class="meta mono">0x100004a6a</span></td></tr>
+<tr><td>Detección de instrumentación/hooking (2 indicadores)</td><td>alta</td><td>0x100004ab2 <span class="meta mono">0x100004ab2</span></td></tr>
+<tr><td>Control-flow flattening en _flattened</td><td>alta</td><td>0x1000040a4 <span class="meta mono">0x1000040a4</span></td></tr>
+<tr><td>1 rutinas de descifrado XOR</td><td>media</td><td>0x100004000 <span class="meta mono">0x100004000</span></td></tr>
+<tr><td>1 predicados opacos</td><td>media</td><td>0x100004760 <span class="meta mono">0x100004760</span></td></tr>
+<tr><td>1 instrucciones udf dentro de funciones</td><td>media</td><td>0x100004778 <span class="meta mono">0x100004778</span></td></tr>
+<tr><td>Tabla de punteros mezclados con datos en __DATA,__vdata</td><td>media</td><td>0x10000c028 <span class="meta mono">0x10000c028</span></td></tr>
+</table>
+<h3>Inventario de secretos y endpoints</h3><table><tr><th>Tipo</th><th>Valor</th><th>Dónde</th></tr>
+<tr><td>secret</td><td>Posible secreto: &quot;eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIsImV4cCI6…&quot;</td><td>0x1000049f6 <span class="meta mono">0x1000049f6</span></td></tr>
+<tr><td>xor</td><td>String cifrada con XOR (clave 0x5a): &quot;https://secret.example.com&quot;</td><td>0x100004944 <span class="meta mono">0x100004944</span></td></tr>
+<tr><td>key</td><td>Posible clave embebida: _kEmbeddedKey (32 bytes)</td><td>0x1000048fc <span class="meta mono">0x1000048fc</span></td></tr>
+<tr><td>key</td><td>Posible IV/nonce embebida: _kIV (16 bytes)</td><td>0x10000491c <span class="meta mono">0x10000491c</span></td></tr>
+<tr><td>pem</td><td>Clave pública/certificado embebido (PEM)</td><td>0x10000495f <span class="meta mono">0x10000495f</span></td></tr>
+<tr><td>endpoint (dominio)</td><td>telemetry.audit-demo.net</td><td>0x100004bb6 <span class="meta mono">0x100004bb6</span></td></tr>
+<tr><td>endpoint (WebSocket)</td><td>wss://ws.audit-demo.com/live</td><td>0x100004c12 <span class="meta mono">0x100004c12</span></td></tr>
+<tr><td>endpoint (IP)</td><td>203.0.113.77:9001</td><td>0x100004c12 <span class="meta mono">0x100004c12</span></td></tr>
+<tr><td>endpoint (URL)</td><td>https://api.audit-demo.com/v2/auth/login</td><td>0x1000080f0 <span class="meta mono">0x1000080f0</span></td></tr>
+</table>
+</main></body></html>

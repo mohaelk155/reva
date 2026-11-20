@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reva · App_arm64 — clase AuthGateViewController</title><style>
+:root{--bg:#0f1115;--panel:#161a22;--fg:#d6dbe4;--mut:#7d8697;--acc:#5aa2ff;--ok:#7fd18b;--str:#e8c07d;--mn:#c792ea;--bd:#252b37}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+#side{position:fixed;top:0;left:0;bottom:0;width:330px;overflow:auto;background:var(--panel);border-right:1px solid var(--bd);padding:12px}
+#side input{width:100%;padding:7px 9px;border-radius:6px;border:1px solid var(--bd);background:#0c0e12;color:var(--fg)}
+#side ol{padding-left:0;list-style:none;margin:10px 0}#side li{padding:2px 0;font:12px/1.4 ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvl{display:inline-block;min-width:34px;color:var(--mut)}
+main{margin-left:330px;padding:20px 28px;max-width:1500px}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:17px;border-bottom:1px solid var(--bd);padding-bottom:6px;margin-top:34px}
+table{border-collapse:collapse;margin:8px 0;font-size:13px}td,th{border:1px solid var(--bd);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.meta{color:var(--mut);font-size:13px}.tag{display:inline-block;background:#232a38;border-radius:4px;padding:0 6px;margin-right:4px;font-size:12px}
+section.fn{border:1px solid var(--bd);border-radius:8px;padding:10px 14px;margin:18px 0;background:#12151b}
+section.fn h3{margin:4px 0;font:600 15px ui-monospace,Menlo,monospace}
+pre{background:#0b0d11;border:1px solid var(--bd);border-radius:6px;padding:10px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,monospace}
+.ad{color:var(--mut)}.wd{color:#4d5566}.mn{color:var(--mn)}.cm{color:var(--ok)}.lb{color:var(--acc);font-weight:600}
+.s{color:var(--str)}ul.refs{margin:4px 0 4px 18px;padding:0;font-size:13px}
+.hl{background:#2b3a55}
+</style></head><body>
+<nav id="side"><input id="q" placeholder="Filtrar funciones…" autocomplete="off"><ol id="idx">
+<li><span class="lvl">raíz</span><a href="#f-1000041b0">-[AuthGateViewController initWithUnlockHandler:]</a></li>
+<li><span class="lvl">raíz</span><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]</a></li>
+<li><span class="lvl">raíz</span><a href="#f-100004280">-[AuthGateViewController validate:]</a></li>
+<li><span class="lvl">raíz</span><a href="#f-1000042c4">-[AuthGateViewController lockOut]</a></li>
+<li><span class="lvl">1</span><a href="#f-100004014">_classify</a></li>
+<li><span class="lvl">1</span><a href="#f-1000040d4">_checksum</a></li>
+<li><span class="lvl">1</span><a href="#f-100004114">+[NetworkClient shared]</a></li>
+<li><span class="lvl">1</span><a href="#f-100004144">-[NetworkClient sendRequest:]</a></li>
+<li><span class="lvl">1</span><a href="#f-100004184">-[NetworkClient fetchConfig]</a></li>
+</ol></nav><main>
+<h1>Reva · App_arm64</h1>
+<p class="meta">arm64 · MH_EXECUTE · iOS 15.0 · UUID 4C4C441A-5555-3144-A185-9508837E3CA2 · Selección: <b>clase AuthGateViewController</b> · dependencias: 2 nivel(es) · 4 raíz + 5 dependencias (de 15) · Reva 0.1.0</p>
+<h2 id="strings">Strings referenciadas (14)</h2><table><tr><th>Dirección</th><th>Categoría</th><th>Valor</th><th>Usada en</th></tr>
+<tr><td>0x1000044e0</td><td>base64</td><td class="s">c2VjcmV0LWtleS0xMjM0NTY3ODkwYWJjZGVm</td><td><a href="#l-1000042a4">-[AuthGateViewController validate:]+0x24</a></td></tr>
+<tr><td>0x100004511</td><td>text</td><td class="s">ok</td><td><a href="#l-10000407c">_classify+0x68</a></td></tr>
+<tr><td>0x100004514</td><td>text</td><td class="s">retry</td><td><a href="#l-1000040c8">_classify+0xb4</a></td></tr>
+<tr><td>0x10000451a</td><td>error</td><td class="s">denied</td><td><a href="#l-100004054">_classify+0x40</a></td></tr>
+<tr><td>0x100004521</td><td>error</td><td class="s">expired</td><td><a href="#l-1000040b0">_classify+0x9c</a></td></tr>
+<tr><td>0x100004529</td><td>error</td><td class="s">banned</td><td><a href="#l-100004034">_classify+0x20</a></td></tr>
+<tr><td>0x100004530</td><td>text</td><td class="s">maintenance</td><td><a href="#l-1000040bc">_classify+0xa8</a></td></tr>
+<tr><td>0x10000453c</td><td>text</td><td class="s">update-required</td><td><a href="#l-100004070">_classify+0x5c</a></td></tr>
+<tr><td>0x10000454c</td><td>format</td><td class="s">unknown code %d⏎</td><td><a href="#l-100004098">_classify+0x84</a></td></tr>
+<tr><td>0x10000455d</td><td>format</td><td class="s">POST %s%s⏎</td><td><a href="#l-10000415c">-[NetworkClient sendRequest:]+0x18</a></td></tr>
+<tr><td>0x100004585</td><td>path</td><td class="s">/session</td><td><a href="#l-10000422c">-[AuthGateViewController beginInitialValidation]+0x30</a></td></tr>
+<tr><td>0x10000458e</td><td>error</td><td class="s">Too many attempts, locking out</td><td><a href="#l-1000042cc">-[AuthGateViewController lockOut]+0x8</a></td></tr>
+<tr><td>0x1000045b6</td><td>url</td><td class="s">https://api.example.com/v1/validate</td><td><a href="#l-100004150">-[NetworkClient sendRequest:]+0xc</a></td></tr>
+<tr><td>0x100008040</td><td>text</td><td class="s">{&quot;mode&quot;:&quot;strict&quot;,&quot;ttl&quot;:3600}</td><td><a href="#f-100004184">-[NetworkClient fetchConfig]</a></td></tr>
+</table>
+<h2 id="imports">Imports usados (6)</h2><table><tr><th>Import</th><th>Usado por</th></tr>
+<tr><td>_puts</td><td><a href="#f-100004014">_classify</a>, <a href="#f-1000042c4">-[AuthGateViewController lockOut]</a></td></tr>
+<tr><td>_printf</td><td><a href="#f-100004014">_classify</a>, <a href="#f-100004144">-[NetworkClient sendRequest:]</a></td></tr>
+<tr><td>_objc_alloc_init</td><td><a href="#f-100004114">+[NetworkClient shared]</a></td></tr>
+<tr><td>_objc_msgSendSuper2</td><td><a href="#f-1000041b0">-[AuthGateViewController initWithUnlockHandler:]</a></td></tr>
+<tr><td>_objc_msgSend</td><td><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]</a></td></tr>
+<tr><td>_exit</td><td><a href="#f-1000042c4">-[AuthGateViewController lockOut]</a></td></tr>
+</table>
+<h2 id="objc">Objective-C</h2>
+<p><b>Clases:</b> <span class="tag">AuthGateViewController</span><span class="tag">NetworkClient</span></p>
+<p><b>Selectores:</b> <span class="tag">alloc</span><span class="tag">fetchConfig</span><span class="tag">init</span><span class="tag">lockOut</span><span class="tag">sendRequest:</span><span class="tag">shared</span><span class="tag">validate:</span></p>
+<h2 id="funcs">Funciones (9)</h2>
+<section class="fn" id="f-1000041b0"><h3>-[AuthGateViewController initWithUnlockHandler:]</h3>
+<p class="meta">0x1000041b0–0x1000041fc · 76 bytes · 19 instrucciones · 3 bloques · origen symbol <span class="tag">raíz</span></p>
+<b>Llamada desde</b><ul class="refs">
+<li>_main+0x28 <span class="meta">msgSend en 0x100004308</span></li>
+</ul>
+<p><b>Llama a:</b> _objc_msgSendSuper2</p>
+<b>Datos</b><ul class="refs">
+<li><span class="meta">0x10000c248</span> superRef_AuthGateViewController <span class="meta">(read)</span> — class AuthGateViewController</li>
+<li><span class="meta">0x10000c250</span> selRef_init <span class="meta">(read)</span> — sel &quot;init&quot;</li>
+</ul>
+<pre><span class="lb">-[AuthGateViewController initWithUnlockHandler:]:</span>
+<span id="l-1000041b0"><span class="ad">     1000041b0</span>  <span class="wd">d100c3ff</span>  <span class="mn">sub     </span> sp, sp, #0x30</span>
+<span id="l-1000041b4"><span class="ad">     1000041b4</span>  <span class="wd">a9014ff4</span>  <span class="mn">stp     </span> x20, x19, [sp, #0x10]</span>
+<span id="l-1000041b8"><span class="ad">     1000041b8</span>  <span class="wd">a9027bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #0x20]</span>
+<span id="l-1000041bc"><span class="ad">     1000041bc</span>  <span class="wd">910083fd</span>  <span class="mn">add     </span> x29, sp, #0x20</span>
+<span id="l-1000041c0"><span class="ad">     1000041c0</span>  <span class="wd">aa0203f3</span>  <span class="mn">mov     </span> x19, x2</span>
+<span id="l-1000041c4"><span class="ad">     1000041c4</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000041c8"><span class="ad">     1000041c8</span>  <span class="wd">58040408</span>  <span class="mn">ldr     </span> x8, 0x10000c248                      <span class="cm">; superRef_AuthGateViewController</span></span>
+<span id="l-1000041cc"><span class="ad">     1000041cc</span>  <span class="wd">a90023e0</span>  <span class="mn">stp     </span> x0, x8, [sp]</span>
+<span id="l-1000041d0"><span class="ad">     1000041d0</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000041d4"><span class="ad">     1000041d4</span>  <span class="wd">580403e1</span>  <span class="mn">ldr     </span> x1, 0x10000c250                      <span class="cm">; selRef_init  (sel &quot;init&quot;)</span></span>
+<span id="l-1000041d8"><span class="ad">     1000041d8</span>  <span class="wd">910003e0</span>  <span class="mn">mov     </span> x0, sp</span>
+<span id="l-1000041dc"><span class="ad">     1000041dc</span>  <span class="wd">940000b5</span>  <span class="mn">bl      </span> _objc_msgSendSuper2                  <span class="cm">; -[super(NSObject) init]</span></span>
+<span id="l-1000041e0"><span class="ad">     1000041e0</span>  <span class="wd">b4000060</span>  <span class="mn">cbz     </span> x0, <a href="#l-1000041ec">loc_1000041EC</a></span>
+<span class="lb">loc_1000041E4:</span>
+<span id="l-1000041e4"><span class="ad">     1000041e4</span>  <span class="wd">f9000813</span>  <span class="mn">str     </span> x19, [x0, #0x10]                     <span class="cm">; self-&gt;_handler  [AuthGateViewController]  (escritura)</span></span>
+<span id="l-1000041e8"><span class="ad">     1000041e8</span>  <span class="wd">b900081f</span>  <span class="mn">str     </span> wzr, [x0, #0x8]                      <span class="cm">; self-&gt;_attempts  [AuthGateViewController]  (escritura)</span></span>
+<span class="lb">loc_1000041EC:</span>
+<span id="l-1000041ec"><span class="ad">     1000041ec</span>  <span class="wd">a9427bfd</span>  <span class="mn">ldp     </span> x29, x30, [sp, #0x20]</span>
+<span id="l-1000041f0"><span class="ad">     1000041f0</span>  <span class="wd">a9414ff4</span>  <span class="mn">ldp     </span> x20, x19, [sp, #0x10]</span>
+<span id="l-1000041f4"><span class="ad">     1000041f4</span>  <span class="wd">9100c3ff</span>  <span class="mn">add     </span> sp, sp, #0x30</span>
+<span id="l-1000041f8"><span class="ad">     1000041f8</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+</pre>
+</section>
+<section class="fn" id="f-1000041fc"><h3>-[AuthGateViewController beginInitialValidation]</h3>
+<p class="meta">0x1000041fc–0x100004280 · 132 bytes · 33 instrucciones · 3 bloques · origen symbol <span class="tag">raíz</span></p>
+<b>Llamada desde</b><ul class="refs">
+<li>_main+0x34 <span class="meta">msgSend en 0x100004314</span></li>
+<li>_call_via_selector_stubs+0x4 <span class="meta">msgSend en 0x100004340</span></li>
+</ul>
+<p><b>Llama a:</b> <a href="#f-100004014">_classify</a>, <a href="#f-100004114">+[NetworkClient shared]</a>, <a href="#f-100004144">-[NetworkClient sendRequest:]</a>, <a href="#f-100004184">-[NetworkClient fetchConfig]</a>, <a href="#f-100004280">-[AuthGateViewController validate:]</a>, <a href="#f-1000042c4">-[AuthGateViewController lockOut]</a>, _objc_msgSend</p>
+<b>Strings</b><ul class="refs">
+<li><span class="meta">0x100004585 path</span> <span class="s">"/session"</span></li>
+</ul>
+<b>Datos</b><ul class="refs">
+<li><span class="meta">0x10000c258</span> selRef_shared <span class="meta">(read)</span> — sel &quot;shared&quot;</li>
+<li><span class="meta">0x10000c260</span> selRef_sendRequest: <span class="meta">(read)</span> — sel &quot;sendRequest:&quot;</li>
+<li><span class="meta">0x10000c268</span> selRef_fetchConfig <span class="meta">(read)</span> — sel &quot;fetchConfig&quot;</li>
+<li><span class="meta">0x10000c270</span> selRef_validate: <span class="meta">(read)</span> — sel &quot;validate:&quot;</li>
+<li><span class="meta">0x10000c278</span> selRef_lockOut <span class="meta">(read)</span> — sel &quot;lockOut&quot;</li>
+<li><span class="meta">0x10000c2c8</span> classRef_NetworkClient <span class="meta">(read)</span> — class NetworkClient</li>
+</ul>
+<pre><span class="lb">-[AuthGateViewController beginInitialValidation]:</span>
+<span id="l-1000041fc"><span class="ad">     1000041fc</span>  <span class="wd">a9be4ff4</span>  <span class="mn">stp     </span> x20, x19, [sp, #-0x20]!</span>
+<span id="l-100004200"><span class="ad">     100004200</span>  <span class="wd">a9017bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-100004204"><span class="ad">     100004204</span>  <span class="wd">910043fd</span>  <span class="mn">add     </span> x29, sp, #0x10</span>
+<span id="l-100004208"><span class="ad">     100004208</span>  <span class="wd">aa0003f3</span>  <span class="mn">mov     </span> x19, x0</span>
+<span id="l-10000420c"><span class="ad">     10000420c</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004210"><span class="ad">     100004210</span>  <span class="wd">580405c0</span>  <span class="mn">ldr     </span> x0, 0x10000c2c8                      <span class="cm">; classRef_NetworkClient</span></span>
+<span id="l-100004214"><span class="ad">     100004214</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004218"><span class="ad">     100004218</span>  <span class="wd">58040201</span>  <span class="mn">ldr     </span> x1, 0x10000c258                      <span class="cm">; selRef_shared  (sel &quot;shared&quot;)</span></span>
+<span id="l-10000421c"><span class="ad">     10000421c</span>  <span class="wd">940000a8</span>  <span class="mn">bl      </span> _objc_msgSend                        <span class="cm">; +[NetworkClient shared]  → <a href="#f-100004114">0x100004114</a></span></span>
+<span id="l-100004220"><span class="ad">     100004220</span>  <span class="wd">aa0003f4</span>  <span class="mn">mov     </span> x20, x0</span>
+<span id="l-100004224"><span class="ad">     100004224</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004228"><span class="ad">     100004228</span>  <span class="wd">580401c1</span>  <span class="mn">ldr     </span> x1, 0x10000c260                      <span class="cm">; selRef_sendRequest:  (sel &quot;sendRequest:&quot;)</span></span>
+<span id="l-10000422c"><span class="ad">     10000422c</span>  <span class="wd">30001ac2</span>  <span class="mn">adr     </span> x2, 0x100004585                      <span class="cm">; &quot;/session&quot;</span></span>
+<span id="l-100004230"><span class="ad">     100004230</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004234"><span class="ad">     100004234</span>  <span class="wd">940000a2</span>  <span class="mn">bl      </span> _objc_msgSend                        <span class="cm">; -[NetworkClient sendRequest:]  → <a href="#f-100004144">0x100004144</a>  (implementador único)</span></span>
+<span id="l-100004238"><span class="ad">     100004238</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-10000423c"><span class="ad">     10000423c</span>  <span class="wd">58040161</span>  <span class="mn">ldr     </span> x1, 0x10000c268                      <span class="cm">; selRef_fetchConfig  (sel &quot;fetchConfig&quot;)</span></span>
+<span id="l-100004240"><span class="ad">     100004240</span>  <span class="wd">aa1403e0</span>  <span class="mn">mov     </span> x0, x20</span>
+<span id="l-100004244"><span class="ad">     100004244</span>  <span class="wd">9400009e</span>  <span class="mn">bl      </span> _objc_msgSend                        <span class="cm">; -[NetworkClient fetchConfig]  → <a href="#f-100004184">0x100004184</a>  (implementador único)</span></span>
+<span id="l-100004248"><span class="ad">     100004248</span>  <span class="wd">aa0003e2</span>  <span class="mn">mov     </span> x2, x0</span>
+<span id="l-10000424c"><span class="ad">     10000424c</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004250"><span class="ad">     100004250</span>  <span class="wd">58040101</span>  <span class="mn">ldr     </span> x1, 0x10000c270                      <span class="cm">; selRef_validate:  (sel &quot;validate:&quot;)</span></span>
+<span id="l-100004254"><span class="ad">     100004254</span>  <span class="wd">aa1303e0</span>  <span class="mn">mov     </span> x0, x19</span>
+<span id="l-100004258"><span class="ad">     100004258</span>  <span class="wd">94000099</span>  <span class="mn">bl      </span> _objc_msgSend                        <span class="cm">; -[AuthGateViewController validate:]  → <a href="#f-100004280">0x100004280</a></span></span>
+<span id="l-10000425c"><span class="ad">     10000425c</span>  <span class="wd">350000a0</span>  <span class="mn">cbnz    </span> w0, <a href="#l-100004270">loc_100004270</a></span>
+<span class="lb">loc_100004260:</span>
+<span id="l-100004260"><span class="ad">     100004260</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004264"><span class="ad">     100004264</span>  <span class="wd">580400a1</span>  <span class="mn">ldr     </span> x1, 0x10000c278                      <span class="cm">; selRef_lockOut  (sel &quot;lockOut&quot;)</span></span>
+<span id="l-100004268"><span class="ad">     100004268</span>  <span class="wd">aa1303e0</span>  <span class="mn">mov     </span> x0, x19</span>
+<span id="l-10000426c"><span class="ad">     10000426c</span>  <span class="wd">94000094</span>  <span class="mn">bl      </span> _objc_msgSend                        <span class="cm">; -[AuthGateViewController lockOut]  → <a href="#f-1000042c4">0x1000042c4</a></span></span>
+<span class="lb">loc_100004270:</span>
+<span id="l-100004270"><span class="ad">     100004270</span>  <span class="wd">b9400a60</span>  <span class="mn">ldr     </span> w0, [x19, #0x8]                      <span class="cm">; self-&gt;_attempts  [AuthGateViewController]</span></span>
+<span id="l-100004274"><span class="ad">     100004274</span>  <span class="wd">a9417bfd</span>  <span class="mn">ldp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-100004278"><span class="ad">     100004278</span>  <span class="wd">a8c24ff4</span>  <span class="mn">ldp     </span> x20, x19, [sp], #0x20</span>
+<span id="l-10000427c"><span class="ad">     10000427c</span>  <span class="wd">17ffff66</span>  <span class="mn">b       </span> <a href="#f-100004014">_classify</a></span>
+</pre>
+</section>
+<section class="fn" id="f-100004280"><h3>-[AuthGateViewController validate:]</h3>
+<p class="meta">0x100004280–0x1000042c4 · 68 bytes · 17 instrucciones · 3 bloques · origen symbol <span class="tag">raíz</span></p>
+<b>Llamada desde</b><ul class="refs">
+<li><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]+0x5c</a> <span class="meta">msgSend en <a href="#l-100004258">0x100004258</a></span></li>
+</ul>
+<p><b>Llama a:</b> <a href="#f-1000040d4">_checksum</a></p>
+<b>Strings</b><ul class="refs">
+<li><span class="meta">0x1000044e0 base64</span> <span class="s">"c2VjcmV0LWtleS0xMjM0NTY3ODkwYWJjZGVm"</span></li>
+</ul>
+<pre><span class="lb">-[AuthGateViewController validate:]:</span>
+<span id="l-100004280"><span class="ad">     100004280</span>  <span class="wd">b9400808</span>  <span class="mn">ldr     </span> w8, [x0, #0x8]                       <span class="cm">; self-&gt;_attempts  [AuthGateViewController]</span></span>
+<span id="l-100004284"><span class="ad">     100004284</span>  <span class="wd">11000509</span>  <span class="mn">add     </span> w9, w8, #0x1</span>
+<span id="l-100004288"><span class="ad">     100004288</span>  <span class="wd">b9000809</span>  <span class="mn">str     </span> w9, [x0, #0x8]                       <span class="cm">; self-&gt;_attempts  [AuthGateViewController]  (escritura)</span></span>
+<span id="l-10000428c"><span class="ad">     10000428c</span>  <span class="wd">7100091f</span>  <span class="mn">cmp     </span> w8, #0x2</span>
+<span id="l-100004290"><span class="ad">     100004290</span>  <span class="wd">5400006d</span>  <span class="mn">b.le    </span> <a href="#l-10000429c">loc_10000429C</a></span>
+<span class="lb">loc_100004294:</span>
+<span id="l-100004294"><span class="ad">     100004294</span>  <span class="wd">52800000</span>  <span class="mn">mov     </span> w0, #0x0</span>
+<span id="l-100004298"><span class="ad">     100004298</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+<span class="lb">loc_10000429C:</span>
+<span id="l-10000429c"><span class="ad">     10000429c</span>  <span class="wd">a9bf7bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #-0x10]!</span>
+<span id="l-1000042a0"><span class="ad">     1000042a0</span>  <span class="wd">910003fd</span>  <span class="mn">mov     </span> x29, sp</span>
+<span id="l-1000042a4"><span class="ad">     1000042a4</span>  <span class="wd">100011e0</span>  <span class="mn">adr     </span> x0, 0x1000044e0                      <span class="cm">; &quot;c2VjcmV0LWtleS0xMjM0NTY3ODkwYWJjZGVm&quot;</span></span>
+<span id="l-1000042a8"><span class="ad">     1000042a8</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000042ac"><span class="ad">     1000042ac</span>  <span class="wd">52800201</span>  <span class="mn">mov     </span> w1, #0x10</span>
+<span id="l-1000042b0"><span class="ad">     1000042b0</span>  <span class="wd">97ffff89</span>  <span class="mn">bl      </span> <a href="#f-1000040d4">_checksum</a></span>
+<span id="l-1000042b4"><span class="ad">     1000042b4</span>  <span class="wd">7100001f</span>  <span class="mn">cmp     </span> w0, #0x0</span>
+<span id="l-1000042b8"><span class="ad">     1000042b8</span>  <span class="wd">1a9f07e0</span>  <span class="mn">cset    </span> w0, ne</span>
+<span id="l-1000042bc"><span class="ad">     1000042bc</span>  <span class="wd">a8c17bfd</span>  <span class="mn">ldp     </span> x29, x30, [sp], #0x10</span>
+<span id="l-1000042c0"><span class="ad">     1000042c0</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+</pre>
+</section>
+<section class="fn" id="f-1000042c4"><h3>-[AuthGateViewController lockOut]</h3>
+<p class="meta">0x1000042c4–0x1000042e0 · 28 bytes · 7 instrucciones · 1 bloques · origen symbol <span class="tag">raíz</span><span class="tag">noreturn</span></p>
+<b>Llamada desde</b><ul class="refs">
+<li><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]+0x70</a> <span class="meta">msgSend en <a href="#l-10000426c">0x10000426c</a></span></li>
+<li>_call_via_selector_stubs+0x8 <span class="meta">msgSend en 0x100004344</span></li>
+</ul>
+<p><b>Llama a:</b> _puts, _exit</p>
+<b>Strings</b><ul class="refs">
+<li><span class="meta">0x10000458e error</span> <span class="s">"Too many attempts, locking out"</span></li>
+</ul>
+<pre><span class="lb">-[AuthGateViewController lockOut]:</span>
+<span id="l-1000042c4"><span class="ad">     1000042c4</span>  <span class="wd">a9bf7bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #-0x10]!</span>
+<span id="l-1000042c8"><span class="ad">     1000042c8</span>  <span class="wd">910003fd</span>  <span class="mn">mov     </span> x29, sp</span>
+<span id="l-1000042cc"><span class="ad">     1000042cc</span>  <span class="wd">50001600</span>  <span class="mn">adr     </span> x0, 0x10000458e                      <span class="cm">; &quot;Too many attempts, locking out&quot;</span></span>
+<span id="l-1000042d0"><span class="ad">     1000042d0</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000042d4"><span class="ad">     1000042d4</span>  <span class="wd">9400006b</span>  <span class="mn">bl      </span> _puts</span>
+<span id="l-1000042d8"><span class="ad">     1000042d8</span>  <span class="wd">52800060</span>  <span class="mn">mov     </span> w0, #0x3</span>
+<span id="l-1000042dc"><span class="ad">     1000042dc</span>  <span class="wd">9400007b</span>  <span class="mn">bl      </span> _exit</span>
+</pre>
+</section>
+<section class="fn" id="f-100004014"><h3>_classify</h3>
+<p class="meta">0x100004014–0x1000040d4 · 192 bytes · 48 instrucciones · 17 bloques · origen symbol <span class="tag">nivel 1</span></p>
+<p class="meta">Incluida por: <a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]</a></p>
+<b>Llamada desde</b><ul class="refs">
+<li>_helper_thunk <span class="meta">tailcall en 0x100004110</span></li>
+<li><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]+0x80</a> <span class="meta">tailcall en <a href="#l-10000427c">0x10000427c</a></span></li>
+</ul>
+<p><b>Llama a:</b> _puts, _printf</p>
+<b>Strings</b><ul class="refs">
+<li><span class="meta">0x100004511 text</span> <span class="s">"ok"</span></li>
+<li><span class="meta">0x100004514 text</span> <span class="s">"retry"</span></li>
+<li><span class="meta">0x10000451a error</span> <span class="s">"denied"</span></li>
+<li><span class="meta">0x100004521 error</span> <span class="s">"expired"</span></li>
+<li><span class="meta">0x100004529 error</span> <span class="s">"banned"</span></li>
+<li><span class="meta">0x100004530 text</span> <span class="s">"maintenance"</span></li>
+<li><span class="meta">0x10000453c text</span> <span class="s">"update-required"</span></li>
+<li><span class="meta">0x10000454c format</span> <span class="s">"unknown code %d⏎"</span></li>
+</ul>
+<pre><span class="lb">_classify:</span>
+<span id="l-100004014"><span class="ad">     100004014</span>  <span class="wd">7100081f</span>  <span class="mn">cmp     </span> w0, #0x2</span>
+<span id="l-100004018"><span class="ad">     100004018</span>  <span class="wd">5400014d</span>  <span class="mn">b.le    </span> <a href="#l-100004040">loc_100004040</a></span>
+<span class="lb">loc_10000401C:</span>
+<span id="l-10000401c"><span class="ad">     10000401c</span>  <span class="wd">7100101f</span>  <span class="mn">cmp     </span> w0, #0x4</span>
+<span id="l-100004020"><span class="ad">     100004020</span>  <span class="wd">5400020c</span>  <span class="mn">b.gt    </span> <a href="#l-100004060">loc_100004060</a></span>
+<span class="lb">loc_100004024:</span>
+<span id="l-100004024"><span class="ad">     100004024</span>  <span class="wd">71000c1f</span>  <span class="mn">cmp     </span> w0, #0x3</span>
+<span id="l-100004028"><span class="ad">     100004028</span>  <span class="wd">54000440</span>  <span class="mn">b.eq    </span> <a href="#l-1000040b0">loc_1000040B0</a></span>
+<span class="lb">loc_10000402C:</span>
+<span id="l-10000402c"><span class="ad">     10000402c</span>  <span class="wd">7100101f</span>  <span class="mn">cmp     </span> w0, #0x4</span>
+<span id="l-100004030"><span class="ad">     100004030</span>  <span class="wd">540002c1</span>  <span class="mn">b.ne    </span> <a href="#l-100004088">loc_100004088</a></span>
+<span class="lb">loc_100004034:</span>
+<span id="l-100004034"><span class="ad">     100004034</span>  <span class="wd">300027a0</span>  <span class="mn">adr     </span> x0, 0x100004529                      <span class="cm">; &quot;banned&quot;</span></span>
+<span id="l-100004038"><span class="ad">     100004038</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-10000403c"><span class="ad">     10000403c</span>  <span class="wd">14000111</span>  <span class="mn">b       </span> _puts</span>
+<span class="lb">loc_100004040:</span>
+<span id="l-100004040"><span class="ad">     100004040</span>  <span class="wd">340001e0</span>  <span class="mn">cbz     </span> w0, <a href="#l-10000407c">loc_10000407C</a></span>
+<span class="lb">loc_100004044:</span>
+<span id="l-100004044"><span class="ad">     100004044</span>  <span class="wd">7100041f</span>  <span class="mn">cmp     </span> w0, #0x1</span>
+<span id="l-100004048"><span class="ad">     100004048</span>  <span class="wd">54000400</span>  <span class="mn">b.eq    </span> <a href="#l-1000040c8">loc_1000040C8</a></span>
+<span class="lb">loc_10000404C:</span>
+<span id="l-10000404c"><span class="ad">     10000404c</span>  <span class="wd">7100081f</span>  <span class="mn">cmp     </span> w0, #0x2</span>
+<span id="l-100004050"><span class="ad">     100004050</span>  <span class="wd">540001c1</span>  <span class="mn">b.ne    </span> <a href="#l-100004088">loc_100004088</a></span>
+<span class="lb">loc_100004054:</span>
+<span id="l-100004054"><span class="ad">     100004054</span>  <span class="wd">50002620</span>  <span class="mn">adr     </span> x0, 0x10000451a                      <span class="cm">; &quot;denied&quot;</span></span>
+<span id="l-100004058"><span class="ad">     100004058</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-10000405c"><span class="ad">     10000405c</span>  <span class="wd">14000109</span>  <span class="mn">b       </span> _puts</span>
+<span class="lb">loc_100004060:</span>
+<span id="l-100004060"><span class="ad">     100004060</span>  <span class="wd">7100141f</span>  <span class="mn">cmp     </span> w0, #0x5</span>
+<span id="l-100004064"><span class="ad">     100004064</span>  <span class="wd">540002c0</span>  <span class="mn">b.eq    </span> <a href="#l-1000040bc">loc_1000040BC</a></span>
+<span class="lb">loc_100004068:</span>
+<span id="l-100004068"><span class="ad">     100004068</span>  <span class="wd">7100181f</span>  <span class="mn">cmp     </span> w0, #0x6</span>
+<span id="l-10000406c"><span class="ad">     10000406c</span>  <span class="wd">540000e1</span>  <span class="mn">b.ne    </span> <a href="#l-100004088">loc_100004088</a></span>
+<span class="lb">loc_100004070:</span>
+<span id="l-100004070"><span class="ad">     100004070</span>  <span class="wd">10002660</span>  <span class="mn">adr     </span> x0, 0x10000453c                      <span class="cm">; &quot;update-required&quot;</span></span>
+<span id="l-100004074"><span class="ad">     100004074</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004078"><span class="ad">     100004078</span>  <span class="wd">14000102</span>  <span class="mn">b       </span> _puts</span>
+<span class="lb">loc_10000407C:</span>
+<span id="l-10000407c"><span class="ad">     10000407c</span>  <span class="wd">300024a0</span>  <span class="mn">adr     </span> x0, 0x100004511                      <span class="cm">; &quot;ok&quot;</span></span>
+<span id="l-100004080"><span class="ad">     100004080</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004084"><span class="ad">     100004084</span>  <span class="wd">140000ff</span>  <span class="mn">b       </span> _puts</span>
+<span class="lb">loc_100004088:</span>
+<span id="l-100004088"><span class="ad">     100004088</span>  <span class="wd">d10083ff</span>  <span class="mn">sub     </span> sp, sp, #0x20</span>
+<span id="l-10000408c"><span class="ad">     10000408c</span>  <span class="wd">a9017bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-100004090"><span class="ad">     100004090</span>  <span class="wd">910043fd</span>  <span class="mn">add     </span> x29, sp, #0x10</span>
+<span id="l-100004094"><span class="ad">     100004094</span>  <span class="wd">f90003e0</span>  <span class="mn">str     </span> x0, [sp]</span>
+<span id="l-100004098"><span class="ad">     100004098</span>  <span class="wd">100025a0</span>  <span class="mn">adr     </span> x0, 0x10000454c                      <span class="cm">; &quot;unknown code %d⏎&quot;</span></span>
+<span id="l-10000409c"><span class="ad">     10000409c</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000040a0"><span class="ad">     1000040a0</span>  <span class="wd">940000fb</span>  <span class="mn">bl      </span> _printf</span>
+<span id="l-1000040a4"><span class="ad">     1000040a4</span>  <span class="wd">a9417bfd</span>  <span class="mn">ldp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-1000040a8"><span class="ad">     1000040a8</span>  <span class="wd">910083ff</span>  <span class="mn">add     </span> sp, sp, #0x20</span>
+<span id="l-1000040ac"><span class="ad">     1000040ac</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+<span class="lb">loc_1000040B0:</span>
+<span id="l-1000040b0"><span class="ad">     1000040b0</span>  <span class="wd">30002380</span>  <span class="mn">adr     </span> x0, 0x100004521                      <span class="cm">; &quot;expired&quot;</span></span>
+<span id="l-1000040b4"><span class="ad">     1000040b4</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000040b8"><span class="ad">     1000040b8</span>  <span class="wd">140000f2</span>  <span class="mn">b       </span> _puts</span>
+<span class="lb">loc_1000040BC:</span>
+<span id="l-1000040bc"><span class="ad">     1000040bc</span>  <span class="wd">100023a0</span>  <span class="mn">adr     </span> x0, 0x100004530                      <span class="cm">; &quot;maintenance&quot;</span></span>
+<span id="l-1000040c0"><span class="ad">     1000040c0</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000040c4"><span class="ad">     1000040c4</span>  <span class="wd">140000ef</span>  <span class="mn">b       </span> _puts</span>
+<span class="lb">loc_1000040C8:</span>
+<span id="l-1000040c8"><span class="ad">     1000040c8</span>  <span class="wd">10002260</span>  <span class="mn">adr     </span> x0, 0x100004514                      <span class="cm">; &quot;retry&quot;</span></span>
+<span id="l-1000040cc"><span class="ad">     1000040cc</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-1000040d0"><span class="ad">     1000040d0</span>  <span class="wd">140000ec</span>  <span class="mn">b       </span> _puts</span>
+</pre>
+</section>
+<section class="fn" id="f-1000040d4"><h3>_checksum</h3>
+<p class="meta">0x1000040d4–0x100004110 · 60 bytes · 15 instrucciones · 5 bloques · origen symbol <span class="tag">nivel 1</span><span class="tag">leaf</span></p>
+<p class="meta">Incluida por: <a href="#f-100004280">-[AuthGateViewController validate:]</a></p>
+<b>Llamada desde</b><ul class="refs">
+<li><a href="#f-100004280">-[AuthGateViewController validate:]+0x30</a> <span class="meta">call en <a href="#l-1000042b0">0x1000042b0</a></span></li>
+</ul>
+<pre><span class="lb">_checksum:</span>
+<span id="l-1000040d4"><span class="ad">     1000040d4</span>  <span class="wd">7100043f</span>  <span class="mn">cmp     </span> w1, #0x1</span>
+<span id="l-1000040d8"><span class="ad">     1000040d8</span>  <span class="wd">5400016b</span>  <span class="mn">b.lt    </span> <a href="#l-100004104">loc_100004104</a></span>
+<span class="lb">loc_1000040DC:</span>
+<span id="l-1000040dc"><span class="ad">     1000040dc</span>  <span class="wd">2a0103e9</span>  <span class="mn">mov     </span> w9, w1</span>
+<span id="l-1000040e0"><span class="ad">     1000040e0</span>  <span class="wd">52800b48</span>  <span class="mn">mov     </span> w8, #0x5a</span>
+<span class="lb">loc_1000040E4:</span>
+<span id="l-1000040e4"><span class="ad">     1000040e4</span>  <span class="wd">531b690a</span>  <span class="mn">lsl     </span> w10, w8, #0x5</span>
+<span id="l-1000040e8"><span class="ad">     1000040e8</span>  <span class="wd">4b080148</span>  <span class="mn">sub     </span> w8, w10, w8</span>
+<span id="l-1000040ec"><span class="ad">     1000040ec</span>  <span class="wd">3840140a</span>  <span class="mn">ldrb    </span> w10, [x0], #0x1</span>
+<span id="l-1000040f0"><span class="ad">     1000040f0</span>  <span class="wd">4a0a0108</span>  <span class="mn">eor     </span> w8, w8, w10</span>
+<span id="l-1000040f4"><span class="ad">     1000040f4</span>  <span class="wd">f1000529</span>  <span class="mn">subs    </span> x9, x9, #0x1</span>
+<span id="l-1000040f8"><span class="ad">     1000040f8</span>  <span class="wd">54ffff61</span>  <span class="mn">b.ne    </span> <a href="#l-1000040e4">loc_1000040E4</a></span>
+<span class="lb">loc_1000040FC:</span>
+<span id="l-1000040fc"><span class="ad">     1000040fc</span>  <span class="wd">aa0803e0</span>  <span class="mn">mov     </span> x0, x8</span>
+<span id="l-100004100"><span class="ad">     100004100</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+<span class="lb">loc_100004104:</span>
+<span id="l-100004104"><span class="ad">     100004104</span>  <span class="wd">52800b48</span>  <span class="mn">mov     </span> w8, #0x5a</span>
+<span id="l-100004108"><span class="ad">     100004108</span>  <span class="wd">aa0803e0</span>  <span class="mn">mov     </span> x0, x8</span>
+<span id="l-10000410c"><span class="ad">     10000410c</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+</pre>
+</section>
+<section class="fn" id="f-100004114"><h3>+[NetworkClient shared]</h3>
+<p class="meta">0x100004114–0x100004144 · 48 bytes · 12 instrucciones · 3 bloques · origen symbol <span class="tag">nivel 1</span></p>
+<p class="meta">Incluida por: <a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]</a></p>
+<b>Llamada desde</b><ul class="refs">
+<li><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]+0x20</a> <span class="meta">msgSend en <a href="#l-10000421c">0x10000421c</a></span></li>
+</ul>
+<p><b>Llama a:</b> _objc_alloc_init</p>
+<b>Datos</b><ul class="refs">
+<li><span class="meta">0x10000c348</span> _shared.s <span class="meta">(read/write)</span> — (zerofill: 0 al cargar)</li>
+</ul>
+<pre><span class="lb">+[NetworkClient shared]:</span>
+<span id="l-100004114"><span class="ad">     100004114</span>  <span class="wd">a9be4ff4</span>  <span class="mn">stp     </span> x20, x19, [sp, #-0x20]!</span>
+<span id="l-100004118"><span class="ad">     100004118</span>  <span class="wd">a9017bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-10000411c"><span class="ad">     10000411c</span>  <span class="wd">910043fd</span>  <span class="mn">add     </span> x29, sp, #0x10</span>
+<span id="l-100004120"><span class="ad">     100004120</span>  <span class="wd">90000053</span>  <span class="mn">adrp    </span> x19, 0x10000c120                     <span class="cm">; _shared.s</span></span>
+<span id="l-100004124"><span class="ad">     100004124</span>  <span class="wd">f941a668</span>  <span class="mn">ldr     </span> x8, [x19, #0x348]                    <span class="cm">; _shared.s</span></span>
+<span id="l-100004128"><span class="ad">     100004128</span>  <span class="wd">b5000068</span>  <span class="mn">cbnz    </span> x8, <a href="#l-100004134">loc_100004134</a></span>
+<span class="lb">loc_10000412C:</span>
+<span id="l-10000412c"><span class="ad">     10000412c</span>  <span class="wd">940000db</span>  <span class="mn">bl      </span> _objc_alloc_init                     <span class="cm">; -[NetworkClient alloc+init]</span></span>
+<span id="l-100004130"><span class="ad">     100004130</span>  <span class="wd">f901a660</span>  <span class="mn">str     </span> x0, [x19, #0x348]                    <span class="cm">; [w] _shared.s</span></span>
+<span class="lb">loc_100004134:</span>
+<span id="l-100004134"><span class="ad">     100004134</span>  <span class="wd">f941a660</span>  <span class="mn">ldr     </span> x0, [x19, #0x348]                    <span class="cm">; _shared.s</span></span>
+<span id="l-100004138"><span class="ad">     100004138</span>  <span class="wd">a9417bfd</span>  <span class="mn">ldp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-10000413c"><span class="ad">     10000413c</span>  <span class="wd">a8c24ff4</span>  <span class="mn">ldp     </span> x20, x19, [sp], #0x20</span>
+<span id="l-100004140"><span class="ad">     100004140</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+</pre>
+</section>
+<section class="fn" id="f-100004144"><h3>-[NetworkClient sendRequest:]</h3>
+<p class="meta">0x100004144–0x100004184 · 64 bytes · 16 instrucciones · 1 bloques · origen symbol <span class="tag">nivel 1</span></p>
+<p class="meta">Incluida por: <a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]</a></p>
+<b>Llamada desde</b><ul class="refs">
+<li><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]+0x38</a> <span class="meta">msgSend en <a href="#l-100004234">0x100004234</a></span></li>
+</ul>
+<p><b>Llama a:</b> _printf</p>
+<b>Strings</b><ul class="refs">
+<li><span class="meta">0x10000455d format</span> <span class="s">"POST %s%s⏎"</span></li>
+<li><span class="meta">0x1000045b6 url</span> <span class="s">"https://api.example.com/v1/validate"</span></li>
+</ul>
+<b>Datos</b><ul class="refs">
+<li><span class="meta">0x10000c340</span> _gCounter <span class="meta">(read/write)</span> — (zerofill: 0 al cargar)</li>
+</ul>
+<pre><span class="lb">-[NetworkClient sendRequest:]:</span>
+<span id="l-100004144"><span class="ad">     100004144</span>  <span class="wd">d10083ff</span>  <span class="mn">sub     </span> sp, sp, #0x20</span>
+<span id="l-100004148"><span class="ad">     100004148</span>  <span class="wd">a9017bfd</span>  <span class="mn">stp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-10000414c"><span class="ad">     10000414c</span>  <span class="wd">910043fd</span>  <span class="mn">add     </span> x29, sp, #0x10</span>
+<span id="l-100004150"><span class="ad">     100004150</span>  <span class="wd">50002328</span>  <span class="mn">adr     </span> x8, 0x1000045b6                      <span class="cm">; &quot;https://api.example.com/v1/validate&quot;</span></span>
+<span id="l-100004154"><span class="ad">     100004154</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004158"><span class="ad">     100004158</span>  <span class="wd">a9000be8</span>  <span class="mn">stp     </span> x8, x2, [sp]</span>
+<span id="l-10000415c"><span class="ad">     10000415c</span>  <span class="wd">30002000</span>  <span class="mn">adr     </span> x0, 0x10000455d                      <span class="cm">; &quot;POST %s%s⏎&quot;</span></span>
+<span id="l-100004160"><span class="ad">     100004160</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-100004164"><span class="ad">     100004164</span>  <span class="wd">940000ca</span>  <span class="mn">bl      </span> _printf</span>
+<span id="l-100004168"><span class="ad">     100004168</span>  <span class="wd">90000048</span>  <span class="mn">adrp    </span> x8, 0x10000c168                      <span class="cm">; _gCounter</span></span>
+<span id="l-10000416c"><span class="ad">     10000416c</span>  <span class="wd">b9434109</span>  <span class="mn">ldr     </span> w9, [x8, #0x340]                     <span class="cm">; _gCounter</span></span>
+<span id="l-100004170"><span class="ad">     100004170</span>  <span class="wd">11000529</span>  <span class="mn">add     </span> w9, w9, #0x1</span>
+<span id="l-100004174"><span class="ad">     100004174</span>  <span class="wd">b9034109</span>  <span class="mn">str     </span> w9, [x8, #0x340]                     <span class="cm">; [w] _gCounter</span></span>
+<span id="l-100004178"><span class="ad">     100004178</span>  <span class="wd">a9417bfd</span>  <span class="mn">ldp     </span> x29, x30, [sp, #0x10]</span>
+<span id="l-10000417c"><span class="ad">     10000417c</span>  <span class="wd">910083ff</span>  <span class="mn">add     </span> sp, sp, #0x20</span>
+<span id="l-100004180"><span class="ad">     100004180</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+</pre>
+</section>
+<section class="fn" id="f-100004184"><h3>-[NetworkClient fetchConfig]</h3>
+<p class="meta">0x100004184–0x100004190 · 12 bytes · 3 instrucciones · 1 bloques · origen symbol <span class="tag">nivel 1</span><span class="tag">leaf</span></p>
+<p class="meta">Incluida por: <a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]</a></p>
+<b>Llamada desde</b><ul class="refs">
+<li><a href="#f-1000041fc">-[AuthGateViewController beginInitialValidation]+0x48</a> <span class="meta">msgSend en <a href="#l-100004244">0x100004244</a></span></li>
+</ul>
+<b>Strings</b><ul class="refs">
+<li><span class="meta">0x100008040 text</span> <span class="s">"{&quot;mode&quot;:&quot;strict&quot;,&quot;ttl&quot;:3600}"</span></li>
+</ul>
+<pre><span class="lb">-[NetworkClient fetchConfig]:</span>
+<span id="l-100004184"><span class="ad">     100004184</span>  <span class="wd">1001f5e0</span>  <span class="mn">adr     </span> x0, 0x100008040                      <span class="cm">; @&quot;{&quot;mode&quot;:&quot;strict&quot;,&quot;ttl&quot;:3600}&quot;</span></span>
+<span id="l-100004188"><span class="ad">     100004188</span>  <span class="wd">d503201f</span>  <span class="mn">nop     </span></span>
+<span id="l-10000418c"><span class="ad">     10000418c</span>  <span class="wd">d65f03c0</span>  <span class="mn">ret     </span></span>
+</pre>
+</section>
+</main><script>
+const q=document.getElementById('q');
+q.addEventListener('input',()=>{const t=q.value.toLowerCase();
+document.querySelectorAll('#idx li').forEach(li=>{li.style.display=li.textContent.toLowerCase().includes(t)?'':'none'});});
+window.addEventListener('hashchange',()=>{document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));
+const e=document.getElementById(location.hash.slice(1));if(e&&e.tagName==='SPAN')e.classList.add('hl');});
+</script></body></html>

@@ -1,0 +1,39 @@
+[package]
+name = "reva-desktop"
+description = "Reva — app de escritorio (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "reva_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde.workspace = true
+serde_json.workspace = true
+self_cell = "1"
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-analysis.workspace = true
+reva-export.workspace = true
+reva-arch.workspace = true
+reva-audit.workspace = true
+reva-engine.workspace = true
+reva-decomp.workspace = true
+reva-graph.workspace = true
+reva-diff.workspace = true
+reva-db.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# `tauri build` la activa automáticamente; con `cargo build` hay que pedirla
+# para que la UI se sirva embebida en vez de desde el servidor de desarrollo.
+custom-protocol = ["tauri/custom-protocol"]

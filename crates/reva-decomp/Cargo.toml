@@ -1,0 +1,20 @@
+[package]
+name = "reva-decomp"
+description = "Decompilador de Reva: ARM64 → pseudo-C estructurado (if/while/do/switch)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reva-core.workspace = true
+reva-macho.workspace = true
+reva-analysis.workspace = true
+yaxpeax-arm.workspace = true
+yaxpeax-arch.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

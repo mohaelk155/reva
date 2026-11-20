@@ -1,0 +1,2743 @@
+{
+  "tool": "Reva 0.1.0",
+  "file": "Audit_arm64",
+  "arch": "arm64",
+  "file_type": "MH_EXECUTE",
+  "summary": [
+    "Qué es: MH_EXECUTE arm64 para iOS 15.0; 22 funciones, 3 clases ObjC y 32 strings.",
+    "Arquitectura: clases principales SecureStore (4 métodos), Swizzler (3 métodos), ApiClient (3 métodos); librerías detectadas: OpenSSL 1.1.1w, CommonCrypto, Security.framework, SQLite, Substrate/ElleKit, Frida.",
+    "Red: 4 endpoints vía NSURLSession, Sockets BSD; con TLS pinning.",
+    "Cripto y datos: algoritmos AES, SHA-256; 2 claves/IV embebidos probables; 1 PEM; persistencia: Keychain, NSKeyedArchiver, NSUserDefaults, SQLite.",
+    "Protecciones: anti-debug (ptrace/sysctl), syscalls inline (svc), APIs sensibles ocultas tras dlsym, detección de jailbreak, detección de Frida/hooking, comprobación de imágenes cargadas, control-flow flattening, strings/datos cifrados con XOR, predicados opacos, tablas/datos cifrados, TLS pinning — puntuación de dificultad 10.0/10."
+  ],
+  "score": {
+    "value": 10.0,
+    "reasons": [
+      [
+        "anti-debug (ptrace/sysctl)",
+        1.5
+      ],
+      [
+        "syscalls inline (svc)",
+        1.0
+      ],
+      [
+        "APIs sensibles ocultas tras dlsym",
+        0.5
+      ],
+      [
+        "detección de jailbreak",
+        1.0
+      ],
+      [
+        "detección de Frida/hooking",
+        0.5
+      ],
+      [
+        "comprobación de imágenes cargadas",
+        0.5
+      ],
+      [
+        "control-flow flattening",
+        1.5
+      ],
+      [
+        "strings/datos cifrados con XOR",
+        1.0
+      ],
+      [
+        "predicados opacos",
+        0.5
+      ],
+      [
+        "tablas/datos cifrados",
+        0.5
+      ],
+      [
+        "TLS pinning",
+        1.0
+      ]
+    ]
+  },
+  "stages": [
+    {
+      "stage": "format",
+      "number": 1,
+      "title": "Formato y estructura",
+      "elapsed_ms": 0.731415,
+      "facts": [
+        [
+          "Fichero",
+          "Audit_arm64"
+        ],
+        [
+          "Tipo",
+          "MH_EXECUTE"
+        ],
+        [
+          "Arquitectura",
+          "arm64"
+        ],
+        [
+          "Tamaño del slice",
+          "70936 bytes"
+        ],
+        [
+          "UUID",
+          "4C4C443F-5555-3144-A192-3139A285FD9E"
+        ],
+        [
+          "Plataforma",
+          "iOS 15.0 (SDK 17.0)"
+        ],
+        [
+          "Enlazado con",
+          "lld 20.1.2"
+        ],
+        [
+          "Flags",
+          "NOUNDEFS DYLDLINK TWOLEVEL PIE"
+        ],
+        [
+          "Segmentos / secciones",
+          "5 / 18"
+        ],
+        [
+          "Fixups",
+          "ChainedFixups"
+        ],
+        [
+          "Cifrado",
+          "no (cryptid=0)"
+        ],
+        [
+          "Firma",
+          "sin firma"
+        ],
+        [
+          "Librerías dinámicas",
+          "0"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "format",
+          "id": "format.unsigned",
+          "severity": "info",
+          "confidence": "high",
+          "title": "Sin firma de código",
+          "detail": "No hay LC_CODE_SIGNATURE: el binario debe firmarse para ejecutarse en iOS.",
+          "evidence": []
+        }
+      ],
+      "tables": [
+        {
+          "title": "Librerías detectadas por huella (estáticas o embebidas)",
+          "columns": [
+            "Librería",
+            "Tipo",
+            "Versión",
+            "Evidencia"
+          ],
+          "rows": [
+            [
+              {
+                "text": "OpenSSL"
+              },
+              {
+                "text": "cripto/TLS"
+              },
+              {
+                "text": "1.1.1w"
+              },
+              {
+                "text": "OpenSSL 1.1.1w  11 Sep 2023",
+                "address": "0x1000049a6"
+              }
+            ],
+            [
+              {
+                "text": "CommonCrypto"
+              },
+              {
+                "text": "cripto (sistema)"
+              },
+              {
+                "text": "—"
+              },
+              {
+                "text": "_CCCrypt"
+              }
+            ],
+            [
+              {
+                "text": "Security.framework"
+              },
+              {
+                "text": "keychain/TLS (sistema)"
+              },
+              {
+                "text": "—"
+              },
+              {
+                "text": "_SecItemAdd"
+              }
+            ],
+            [
+              {
+                "text": "SQLite"
+              },
+              {
+                "text": "persistencia"
+              },
+              {
+                "text": "—"
+              },
+              {
+                "text": "_sqlite3_open"
+              }
+            ],
+            [
+              {
+                "text": "Substrate/ElleKit"
+              },
+              {
+                "text": "hooking"
+              },
+              {
+                "text": "—"
+              },
+              {
+                "text": "/var/jb/usr/lib/libellekit.dylib",
+                "address": "0x100004a91"
+              }
+            ],
+            [
+              {
+                "text": "Frida"
+              },
+              {
+                "text": "instrumentación"
+              },
+              {
+                "text": "—"
+              },
+              {
+                "text": "frida_agent_main",
+                "address": "0x100004ab2"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "symbols",
+      "number": 2,
+      "title": "Símbolos y exportaciones",
+      "elapsed_ms": 0.024457,
+      "facts": [
+        [
+          "Símbolos",
+          "101"
+        ],
+        [
+          "Locales / externos / importados",
+          "38 / 28 / 35"
+        ],
+        [
+          "Exports",
+          "28"
+        ],
+        [
+          "Function starts",
+          "22"
+        ],
+        [
+          "Funciones sin nombre (sub_)",
+          "0 de 22"
+        ],
+        [
+          "Nombradas desde metadatos ObjC",
+          "0"
+        ],
+        [
+          "Chained fixups",
+          "56 rebases, 53 binds, 35 imports (DYLD_CHAINED_PTR_64)"
+        ],
+        [
+          "Punteros autenticados (PAC)",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Imports por librería",
+          "columns": [
+            "Librería",
+            "Nº",
+            "Ejemplos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "<flat namespace>"
+              },
+              {
+                "text": "35"
+              },
+              {
+                "text": "_CCCrypt, _CC_SHA256, _OBJC_CLASS_$_NSKeyedArchiver, _OBJC_CLASS_$_NSMutableURLRequest, _OBJC_CLASS_$_NSObject, _OBJC_CLASS_$_NSURL, _OBJC_CLASS_$_NSURLSession, _OBJC_CLASS_$_NSUserDefaults"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "classes",
+      "number": 3,
+      "title": "Clases y objetos",
+      "elapsed_ms": 0.007170999999999999,
+      "facts": [
+        [
+          "Clases",
+          "3"
+        ],
+        [
+          "Categorías",
+          "0"
+        ],
+        [
+          "Protocolos",
+          "0"
+        ],
+        [
+          "Métodos",
+          "10"
+        ],
+        [
+          "Ivars",
+          "0"
+        ],
+        [
+          "Propiedades",
+          "0"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "classes",
+          "id": "classes.load",
+          "severity": "low",
+          "confidence": "high",
+          "title": "1 métodos +load",
+          "detail": "Se ejecutan al cargar la imagen, antes de main: lugar habitual para hooks y comprobaciones tempranas.",
+          "address": "0x10000429c",
+          "evidence": [
+            {
+              "address": "0x10000429c",
+              "text": "+[Swizzler load]"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "Clases",
+          "columns": [
+            "Clase",
+            "Superclase",
+            "Métodos",
+            "Ivars",
+            "Protocolos",
+            "Notas"
+          ],
+          "rows": [
+            [
+              {
+                "text": "SecureStore",
+                "address": "0x10000c280"
+              },
+              {
+                "text": "NSObject"
+              },
+              {
+                "text": "4"
+              },
+              {
+                "text": "0"
+              },
+              {
+                "text": ""
+              },
+              {
+                "text": ""
+              }
+            ],
+            [
+              {
+                "text": "Swizzler",
+                "address": "0x10000c230"
+              },
+              {
+                "text": "NSObject"
+              },
+              {
+                "text": "3"
+              },
+              {
+                "text": "0"
+              },
+              {
+                "text": ""
+              },
+              {
+                "text": "+load"
+              }
+            ],
+            [
+              {
+                "text": "ApiClient",
+                "address": "0x10000c2d0"
+              },
+              {
+                "text": "NSObject"
+              },
+              {
+                "text": "3"
+              },
+              {
+                "text": "0"
+              },
+              {
+                "text": ""
+              },
+              {
+                "text": ""
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "functions",
+      "number": 4,
+      "title": "Funciones y flujo de control",
+      "elapsed_ms": 0.018499,
+      "facts": [
+        [
+          "Funciones",
+          "22"
+        ],
+        [
+          "Instrucciones / bloques",
+          "484 / 63"
+        ],
+        [
+          "Tamaño medio",
+          "88 bytes"
+        ],
+        [
+          "Cobertura de __text",
+          "100.0% (0 huecos)"
+        ],
+        [
+          "Thunks",
+          "3"
+        ],
+        [
+          "noreturn",
+          "0"
+        ],
+        [
+          "Jump tables (switch)",
+          "0"
+        ],
+        [
+          "Origen de la detección",
+          "entry 1 · symbol 21"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Funciones más grandes",
+          "columns": [
+            "Función",
+            "Tamaño",
+            "Bloques",
+            "Llamadas"
+          ],
+          "rows": [
+            [
+              {
+                "text": "_anti_debug",
+                "address": "0x10000413c"
+              },
+              {
+                "text": "352"
+              },
+              {
+                "text": "17"
+              },
+              {
+                "text": "8"
+              }
+            ],
+            [
+              {
+                "text": "_main",
+                "address": "0x10000460c"
+              },
+              {
+                "text": "308"
+              },
+              {
+                "text": "7"
+              },
+              {
+                "text": "9"
+              }
+            ],
+            [
+              {
+                "text": "_flattened",
+                "address": "0x100004024"
+              },
+              {
+                "text": "252"
+              },
+              {
+                "text": "11"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "-[ApiClient login:]",
+                "address": "0x10000449c"
+              },
+              {
+                "text": "200"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "-[SecureStore encrypt:length:out:]",
+                "address": "0x100004368"
+              },
+              {
+                "text": "176"
+              },
+              {
+                "text": "3"
+              },
+              {
+                "text": "3"
+              }
+            ],
+            [
+              {
+                "text": "-[SecureStore rememberUser:]",
+                "address": "0x100004418"
+              },
+              {
+                "text": "132"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "2"
+              }
+            ],
+            [
+              {
+                "text": "+[Swizzler load]",
+                "address": "0x10000429c"
+              },
+              {
+                "text": "100"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "4"
+              }
+            ],
+            [
+              {
+                "text": "-[ApiClient rawSocket]",
+                "address": "0x1000045ac"
+              },
+              {
+                "text": "96"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "4"
+              }
+            ],
+            [
+              {
+                "text": "-[ApiClient URLSession:didReceiveChallenge:completionHandler:]",
+                "address": "0x100004564"
+              },
+              {
+                "text": "72"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "3"
+              }
+            ],
+            [
+              {
+                "text": "-[SecureStore saveToken:]",
+                "address": "0x100004318"
+              },
+              {
+                "text": "40"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "-[SecureStore loadToken]",
+                "address": "0x100004340"
+              },
+              {
+                "text": "40"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "_xor_decrypt",
+                "address": "0x100004000"
+              },
+              {
+                "text": "36"
+              },
+              {
+                "text": "4"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_inline_syscall_exit",
+                "address": "0x100004740"
+              },
+              {
+                "text": "28"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_opaque",
+                "address": "0x100004124"
+              },
+              {
+                "text": "24"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_opaque_guard",
+                "address": "0x10000475c"
+              },
+              {
+                "text": "24"
+              },
+              {
+                "text": "3"
+              },
+              {
+                "text": "0"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "strings",
+      "number": 5,
+      "title": "Strings y referencias",
+      "elapsed_ms": 0.184877,
+      "facts": [
+        [
+          "Strings (sin metadatos ObjC)",
+          "32"
+        ],
+        [
+          "CFStrings",
+          "7"
+        ],
+        [
+          "Selectores ObjC",
+          "19"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "strings",
+          "id": "strings.secret",
+          "severity": "medium",
+          "confidence": "medium",
+          "title": "Posible secreto: \"eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIsImV4cCI6…\"",
+          "detail": "Parece JSON/JWT en base64. Decodificado: {\"user\":\"demo\",\"role\":\"admin\",\"exp\":1999999999}",
+          "address": "0x1000049f6",
+          "evidence": [
+            {
+              "address": "0x1000049f6",
+              "text": "\"eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIsImV4cCI6MTk5OTk5OTk5OX0=\" ← _main+0x88"
+            }
+          ]
+        },
+        {
+          "stage": "strings",
+          "id": "strings.xor",
+          "severity": "high",
+          "confidence": "high",
+          "title": "String cifrada con XOR (clave 0x5a): \"https://secret.example.com\"",
+          "detail": "El texto almacenado \"2..*)`uu)?9(?.t?\";7*6?t957\" es ilegible; descifrado con XOR 0x5a da \"https://secret.example.com\".",
+          "address": "0x100004944",
+          "evidence": [
+            {
+              "address": "0x100004944",
+              "text": "\"2..*)`uu)?9(?.t?\";7*6?t957\" ← _main+0x28"
+            }
+          ],
+          "undo": "Aplica XOR 0x5a a los bytes en 0x100004944. Busca la rutina que los descifra entre los usuarios de la string (etapa 13)."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Strings por categoría",
+          "columns": [
+            "Categoría",
+            "Nº",
+            "Ejemplos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "url"
+              },
+              {
+                "text": "2"
+              },
+              {
+                "text": "\"fallback 203.0.113.77:9001 wss://ws.audi…\", \"https://api.audit-demo.com/v2/auth/login\""
+              }
+            ],
+            [
+              {
+                "text": "domain"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "\"telemetry.audit-demo.net\""
+              }
+            ],
+            [
+              {
+                "text": "path"
+              },
+              {
+                "text": "5"
+              },
+              {
+                "text": "\"/usr/lib/libSystem.B.dylib\", \"/Applications/Cydia.app\", \"/usr/sbin/sshd\", \"/var/jb/usr/lib/libellekit.dylib\""
+              }
+            ],
+            [
+              {
+                "text": "format"
+              },
+              {
+                "text": "4"
+              },
+              {
+                "text": "\"%s\", \"%s %d %d %d⏎\", \"%p %p %p %p %p %s %s⏎\", \"%d %d\""
+              }
+            ],
+            [
+              {
+                "text": "base64"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "\"eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIs…\""
+              }
+            ],
+            [
+              {
+                "text": "text"
+              },
+              {
+                "text": "19"
+              },
+              {
+                "text": "\"2..*)`uu)?9(?.t?\";7*6?t957\", \"-----BEGIN PUBLIC KEY-----⏎MFkwEwYHKoZIz…\", \"OpenSSL 1.1.1w  11 Sep 2023\", \"sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…\""
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "call_graph",
+      "number": 6,
+      "title": "Grafo de llamadas",
+      "elapsed_ms": 0.026573000000000003,
+      "facts": [
+        [
+          "Nodos / aristas",
+          "22 / 10"
+        ],
+        [
+          "Raíces (sin llamantes locales)",
+          "12"
+        ],
+        [
+          "Hojas (no llaman a nada local)",
+          "18"
+        ],
+        [
+          "Subsistemas (componentes con ≥2 funciones)",
+          "1"
+        ],
+        [
+          "Alcanzables desde main",
+          "11 funciones · profundidad máx. 4"
+        ],
+        [
+          "Ciclos de recursión",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Más llamadas (fan-in)",
+          "columns": [
+            "Función",
+            "Llamantes",
+            "Llama a"
+          ],
+          "rows": [
+            [
+              {
+                "text": "_xor_decrypt",
+                "address": "0x100004000"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_flattened",
+                "address": "0x100004024"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_opaque",
+                "address": "0x100004124"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_anti_debug",
+                "address": "0x10000413c"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_inline_syscall_exit",
+                "address": "0x100004740"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_opaque_guard",
+                "address": "0x10000475c"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_udf_trick",
+                "address": "0x100004774"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_thunk_a",
+                "address": "0x100004784"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "_thunk_b",
+                "address": "0x100004788"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "_thunk_c",
+                "address": "0x10000478c"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Más llamadoras (fan-out)",
+          "columns": [
+            "Función",
+            "Llama a",
+            "Llamantes"
+          ],
+          "rows": [
+            [
+              {
+                "text": "_main",
+                "address": "0x10000460c"
+              },
+              {
+                "text": "7"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "_thunk_a",
+                "address": "0x100004784"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "_thunk_b",
+                "address": "0x100004788"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "_thunk_c",
+                "address": "0x10000478c"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "1"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Subsistemas más grandes",
+          "columns": [
+            "Funciones",
+            "Ejemplos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "11"
+              },
+              {
+                "text": "_xor_decrypt, _flattened, _opaque, _anti_debug, _main"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "entry_points",
+      "number": 7,
+      "title": "Puntos de entrada",
+      "elapsed_ms": 0.011786,
+      "facts": [
+        [
+          "Puntos de entrada",
+          "2"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "entry_points",
+          "id": "entry.early",
+          "severity": "low",
+          "confidence": "high",
+          "title": "1 rutinas se ejecutan antes de main",
+          "detail": "Constructores y +load: aquí suelen ir hooks, anti-debug y comprobaciones de integridad.",
+          "address": "0x10000429c",
+          "evidence": [
+            {
+              "address": "0x10000429c",
+              "text": "+load: +[Swizzler load]"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "Puntos de entrada",
+          "columns": [
+            "Tipo",
+            "Función",
+            "Cuándo se ejecuta"
+          ],
+          "rows": [
+            [
+              {
+                "text": "LC_MAIN"
+              },
+              {
+                "text": "_main",
+                "address": "0x10000460c"
+              },
+              {
+                "text": "al arrancar el proceso"
+              }
+            ],
+            [
+              {
+                "text": "+load"
+              },
+              {
+                "text": "+[Swizzler load]",
+                "address": "0x10000429c"
+              },
+              {
+                "text": "al registrar la clase, antes de main"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Secuencia de arranque (journey)",
+          "columns": [
+            "Origen",
+            "Función",
+            "Llama a (nivel 1 → 2)"
+          ],
+          "rows": [
+            [
+              {
+                "text": "main"
+              },
+              {
+                "text": "_main",
+                "address": "0x10000460c"
+              },
+              {
+                "text": "_xor_decrypt · _flattened · _opaque · _anti_debug → [_mprotect, _dlsym, _access, _printf] · _inline_syscall_exit · _udf_trick · _thunk_a → [_thunk_b] · _printf · ___stack_chk_fail"
+              }
+            ],
+            [
+              {
+                "text": "+load"
+              },
+              {
+                "text": "+[Swizzler load]",
+                "address": "0x10000429c"
+              },
+              {
+                "text": "_method_exchangeImplementations · _class_getInstanceMethod · _sel_registerName · _objc_getClass"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "resources",
+      "number": 8,
+      "title": "Recursos y assets",
+      "elapsed_ms": 0.11575400000000001,
+      "facts": [
+        [
+          "Info.plist embebido",
+          "no (en una app está en el bundle, junto al ejecutable)"
+        ],
+        [
+          "Recursos referenciados",
+          "2"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "resources",
+          "id": "resources.embedded",
+          "severity": "info",
+          "confidence": "high",
+          "title": "1 ficheros o bloques embebidos en el binario",
+          "detail": "Datos con cabecera de fichero conocida dentro de secciones de datos.",
+          "address": "0x10000492c",
+          "evidence": [
+            {
+              "address": "0x10000492c",
+              "text": "imagen PNG en __TEXT,__const"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "Ficheros/datos embebidos",
+          "columns": [
+            "Dirección",
+            "Tipo",
+            "Sección",
+            "Usado en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "0x10000492c",
+                "address": "0x10000492c"
+              },
+              {
+                "text": "imagen PNG"
+              },
+              {
+                "text": "__TEXT,__const"
+              },
+              {
+                "text": "_main+0x98"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Blobs base64 decodificados",
+          "columns": [
+            "String",
+            "Decodificado",
+            "Usado en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIs…",
+                "address": "0x1000049f6"
+              },
+              {
+                "text": "{\"user\":\"demo\",\"role\":\"admin\",\"exp\":1999999999}"
+              },
+              {
+                "text": "_main+0x88"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Recursos referenciados desde el código",
+          "columns": [
+            "Recurso",
+            "Usado en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "/usr/lib/libSystem.B.dylib",
+                "address": "0x100004a45"
+              },
+              {
+                "text": "_anti_debug+0x3c"
+              }
+            ],
+            [
+              {
+                "text": "/var/jb/usr/lib/libellekit.dylib",
+                "address": "0x100004a91"
+              },
+              {
+                "text": "_anti_debug+0xec"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "crypto",
+      "number": 9,
+      "title": "Criptografía y secretos",
+      "elapsed_ms": 0.483181,
+      "facts": [
+        [
+          "Llamadas a APIs criptográficas",
+          "2"
+        ],
+        [
+          "Librería OpenSSL",
+          "1.1.1w"
+        ],
+        [
+          "Librería CommonCrypto",
+          "detectada"
+        ],
+        [
+          "Algoritmos por constantes",
+          "AES, SHA-256"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "crypto",
+          "id": "crypto.constant",
+          "severity": "info",
+          "confidence": "high",
+          "title": "AES: S-box",
+          "detail": "Constantes del algoritmo presentes en el binario: implementación propia o librería estática.",
+          "address": "0x1000048bc",
+          "evidence": [
+            {
+              "address": "0x1000048bc",
+              "text": "AES: S-box en __TEXT,__const"
+            },
+            {
+              "address": "0x1000046b8",
+              "text": "usada en _main+0xac"
+            }
+          ]
+        },
+        {
+          "stage": "crypto",
+          "id": "crypto.constant",
+          "severity": "info",
+          "confidence": "high",
+          "title": "SHA-256: constantes K",
+          "detail": "Constantes del algoritmo presentes en el binario: implementación propia o librería estática.",
+          "address": "0x1000048dc",
+          "evidence": [
+            {
+              "address": "0x1000048dc",
+              "text": "SHA-256: constantes K en __TEXT,__const"
+            },
+            {
+              "address": "0x1000046b0",
+              "text": "usada en _main+0xa4"
+            }
+          ]
+        },
+        {
+          "stage": "crypto",
+          "id": "crypto.scheme",
+          "severity": "info",
+          "confidence": "medium",
+          "title": "CCCrypt: cifrar con AES-CBC + PKCS7, clave de 32 bytes (AES-256)",
+          "detail": "Parámetros constantes leídos de los registros justo antes de la llamada.",
+          "address": "0x1000043e4",
+          "evidence": [
+            {
+              "address": "0x1000043e4",
+              "text": "CCCrypt — -[SecureStore encrypt:length:out:]+0x7c (call)"
+            }
+          ]
+        },
+        {
+          "stage": "crypto",
+          "id": "crypto.key",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Posible clave embebida: _kEmbeddedKey (32 bytes)",
+          "detail": "Datos de alta entropía (4.94 bits/byte) usados por -[SecureStore encrypt:length:out:] junto a APIs criptográficas.",
+          "address": "0x1000048fc",
+          "evidence": [
+            {
+              "address": "0x1000048fc",
+              "text": "9f 3a c1 58 7e 02 d4 b9 61 ee 13 8c 47 f5 2a 90 bd 06 7f c3 58 e1 24 9a 3b d8 6c 15 a7 4e f2 81"
+            },
+            {
+              "address": "0x1000043bc",
+              "text": "referenciada en -[SecureStore encrypt:length:out:]+0x54"
+            }
+          ]
+        },
+        {
+          "stage": "crypto",
+          "id": "crypto.key",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Posible IV/nonce embebida: _kIV (16 bytes)",
+          "detail": "Datos de alta entropía (4.00 bits/byte) usados por -[SecureStore encrypt:length:out:] junto a APIs criptográficas.",
+          "address": "0x10000491c",
+          "evidence": [
+            {
+              "address": "0x10000491c",
+              "text": "10 32 54 76 98 ba dc fe 01 23 45 67 89 ab cd ef"
+            },
+            {
+              "address": "0x1000043c4",
+              "text": "referenciada en -[SecureStore encrypt:length:out:]+0x5c"
+            }
+          ]
+        },
+        {
+          "stage": "crypto",
+          "id": "crypto.pem",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Clave pública/certificado embebido (PEM)",
+          "detail": "Material criptográfico en texto dentro del binario.",
+          "address": "0x10000495f",
+          "evidence": [
+            {
+              "address": "0x10000495f",
+              "text": "\"-----BEGIN PUBLIC KEY-----⏎MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample\" ← _main+0x78"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "APIs criptográficas usadas",
+          "columns": [
+            "API",
+            "Qué es",
+            "Llamada desde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "CC_SHA256"
+              },
+              {
+                "text": "CommonCrypto · SHA-256"
+              },
+              {
+                "text": "-[SecureStore encrypt:length:out:]+0x40",
+                "address": "0x1000043a8"
+              }
+            ],
+            [
+              {
+                "text": "CCCrypt"
+              },
+              {
+                "text": "CommonCrypto · cifrado simétrico"
+              },
+              {
+                "text": "-[SecureStore encrypt:length:out:]+0x7c",
+                "address": "0x1000043e4"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "network",
+      "number": 10,
+      "title": "Red y endpoints",
+      "elapsed_ms": 0.062491,
+      "facts": [
+        [
+          "Endpoints",
+          "4"
+        ],
+        [
+          "Dominios",
+          "api.audit-demo.com, telemetry.audit-demo.net, ws.audit-demo.com"
+        ],
+        [
+          "Pila de red",
+          "NSURLSession, Sockets BSD"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "network",
+          "id": "network.pinning",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "TLS pinning probable",
+          "detail": "4 señales: evaluación de confianza, extracción de clave/certificado, delegado de challenge y/o pins.",
+          "address": "0x100004564",
+          "evidence": [
+            {
+              "address": "0x100004564",
+              "text": "implementa -[ApiClient URLSession:didReceiveChallenge:completionHandler:]"
+            },
+            {
+              "address": "0x100004584",
+              "text": "SecTrustEvaluateWithError — -[ApiClient URLSession:didReceiveChallenge:completionHandler:]+0x20 (call)"
+            },
+            {
+              "address": "0x10000458c",
+              "text": "SecTrustCopyKey — -[ApiClient URLSession:didReceiveChallenge:completionHandler:]+0x28 (call)"
+            },
+            {
+              "address": "0x1000049c2",
+              "text": "\"sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\" ← -[ApiClient URLSession:didReceiveChallenge:completionHandler:]+0x30"
+            }
+          ],
+          "undo": "Para analizar el tráfico en un entorno propio: localiza la comparación tras SecTrust* (ver evidencias) y comprueba qué clave/hash se espera."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Mapa de endpoints",
+          "columns": [
+            "Endpoint",
+            "Tipo",
+            "Usado en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "telemetry.audit-demo.net",
+                "address": "0x100004bb6"
+              },
+              {
+                "text": "dominio"
+              },
+              {
+                "text": "-[ApiClient rawSocket]+0x10"
+              }
+            ],
+            [
+              {
+                "text": "wss://ws.audit-demo.com/live",
+                "address": "0x100004c12"
+              },
+              {
+                "text": "WebSocket"
+              },
+              {
+                "text": "-[ApiClient rawSocket]+0x48"
+              }
+            ],
+            [
+              {
+                "text": "203.0.113.77:9001",
+                "address": "0x100004c12"
+              },
+              {
+                "text": "IP"
+              },
+              {
+                "text": "-[ApiClient rawSocket]+0x48"
+              }
+            ],
+            [
+              {
+                "text": "https://api.audit-demo.com/v2/auth/login",
+                "address": "0x1000080f0"
+              },
+              {
+                "text": "URL"
+              },
+              {
+                "text": "-[ApiClient login:]+0x1c"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Librerías / APIs de red",
+          "columns": [
+            "Librería",
+            "Uso",
+            "Desde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "NSURLSession"
+              },
+              {
+                "text": "2 llamadas"
+              },
+              {
+                "text": "-[ApiClient login:]"
+              }
+            ],
+            [
+              {
+                "text": "Sockets BSD"
+              },
+              {
+                "text": "3 llamadas"
+              },
+              {
+                "text": "-[ApiClient rawSocket]"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Protocolo (HTTP)",
+          "columns": [
+            "Tipo",
+            "Valor",
+            "Usado en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "método"
+              },
+              {
+                "text": "POST",
+                "address": "0x100008110"
+              },
+              {
+                "text": "-[ApiClient login:]+0x4c"
+              }
+            ],
+            [
+              {
+                "text": "content-type"
+              },
+              {
+                "text": "application/json",
+                "address": "0x100008130"
+              },
+              {
+                "text": "-[ApiClient login:]+0x60"
+              }
+            ],
+            [
+              {
+                "text": "cabecera"
+              },
+              {
+                "text": "Content-Type",
+                "address": "0x100008150"
+              },
+              {
+                "text": "-[ApiClient login:]+0x68"
+              }
+            ],
+            [
+              {
+                "text": "user-agent"
+              },
+              {
+                "text": "AuditDemo/2.4 (iPhone; iOS 17.0)",
+                "address": "0x100008170"
+              },
+              {
+                "text": "-[ApiClient login:]+0x7c"
+              }
+            ],
+            [
+              {
+                "text": "cabecera"
+              },
+              {
+                "text": "User-Agent",
+                "address": "0x100008190"
+              },
+              {
+                "text": "-[ApiClient login:]+0x84"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "persistence",
+      "number": 11,
+      "title": "Persistencia",
+      "elapsed_ms": 0.033193,
+      "facts": [
+        [
+          "Operaciones de persistencia",
+          "6"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "persistence",
+          "id": "persistence.keychain",
+          "severity": "info",
+          "confidence": "high",
+          "title": "Usa el Keychain (2 llamadas)",
+          "detail": "Desde: -[SecureStore loadToken], -[SecureStore saveToken:]",
+          "address": "0x100004330",
+          "evidence": [
+            {
+              "address": "0x100004330",
+              "text": "SecItemAdd — -[SecureStore saveToken:]+0x18 (call)"
+            },
+            {
+              "address": "0x100004354",
+              "text": "SecItemCopyMatching — -[SecureStore loadToken]+0x14 (call)"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "Qué se guarda y dónde",
+          "columns": [
+            "Mecanismo",
+            "Operación",
+            "Desde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "Keychain"
+              },
+              {
+                "text": "SecItemAdd"
+              },
+              {
+                "text": "-[SecureStore saveToken:]+0x18",
+                "address": "0x100004330"
+              }
+            ],
+            [
+              {
+                "text": "Keychain"
+              },
+              {
+                "text": "SecItemCopyMatching"
+              },
+              {
+                "text": "-[SecureStore loadToken]+0x14",
+                "address": "0x100004354"
+              }
+            ],
+            [
+              {
+                "text": "NSUserDefaults"
+              },
+              {
+                "text": "+[NSUserDefaults standardUserDefaults]"
+              },
+              {
+                "text": "-[SecureStore rememberUser:]+0x24",
+                "address": "0x10000443c"
+              }
+            ],
+            [
+              {
+                "text": "NSUserDefaults"
+              },
+              {
+                "text": "-[? setObject:forKey:]"
+              },
+              {
+                "text": "-[SecureStore rememberUser:]+0x3c",
+                "address": "0x100004454"
+              }
+            ],
+            [
+              {
+                "text": "SQLite"
+              },
+              {
+                "text": "sqlite3_open"
+              },
+              {
+                "text": "-[SecureStore rememberUser:]+0x70",
+                "address": "0x100004488"
+              }
+            ],
+            [
+              {
+                "text": "NSKeyedArchiver"
+              },
+              {
+                "text": "+[NSKeyedArchiver archivedDataWithRootObject:requiringSecureCoding:error:]"
+              },
+              {
+                "text": "-[SecureStore rememberUser:]+0x5c",
+                "address": "0x100004474"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Claves de NSUserDefaults (probables)",
+          "columns": [
+            "Clave",
+            "Usada en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "last_user_id",
+                "address": "0x1000080d0"
+              },
+              {
+                "text": "-[SecureStore rememberUser:]+0x30"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Rutas y ficheros referenciados",
+          "columns": [
+            "Ruta",
+            "Usada en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "/var/mobile/Containers/Data/Application/cache.sqlite",
+                "address": "0x100004b09"
+              },
+              {
+                "text": "-[SecureStore rememberUser:]+0x64"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "control_flow",
+      "number": 12,
+      "title": "Alteraciones de control",
+      "elapsed_ms": 0.073383,
+      "facts": [],
+      "findings": [
+        {
+          "stage": "control_flow",
+          "id": "control.swizzle",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Swizzling / sustitución de métodos (1 usos)",
+          "detail": "Cambia en tiempo de ejecución qué código responde a un selector. En: +[Swizzler load].",
+          "address": "0x1000042fc",
+          "evidence": [
+            {
+              "address": "0x1000042fc",
+              "text": "method_exchangeImplementations — +[Swizzler load]+0x60 (tailcall)"
+            }
+          ]
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.dynamic_load",
+          "severity": "low",
+          "confidence": "high",
+          "title": "Carga y búsqueda dinámica de código (7 usos)",
+          "detail": "Símbolos y clases resueltos por nombre en tiempo de ejecución (no aparecen como imports normales). En: +[Swizzler load], _anti_debug.",
+          "address": "0x100004184",
+          "evidence": [
+            {
+              "address": "0x100004184",
+              "text": "dlopen — _anti_debug+0x48 (call)"
+            },
+            {
+              "address": "0x100004194",
+              "text": "dlsym — _anti_debug+0x58 (call)"
+            },
+            {
+              "address": "0x100004248",
+              "text": "dlsym — _anti_debug+0x10c (call)"
+            },
+            {
+              "address": "0x10000425c",
+              "text": "dlsym — _anti_debug+0x120 (call)"
+            },
+            {
+              "address": "0x1000042b0",
+              "text": "objc_getClass — +[Swizzler load]+0x14 (call)"
+            },
+            {
+              "address": "0x1000042c0",
+              "text": "sel_registerName — +[Swizzler load]+0x24 (call)"
+            },
+            {
+              "address": "0x1000042dc",
+              "text": "sel_registerName — +[Swizzler load]+0x40 (call)"
+            }
+          ]
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.image_enum",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Enumeración de imágenes cargadas (detección de inyección) (3 usos)",
+          "detail": "Recorre las librerías cargadas: típico para detectar tweaks/Frida o verificar integridad. En: _anti_debug.",
+          "address": "0x1000041b4",
+          "evidence": [
+            {
+              "address": "0x1000041b4",
+              "text": "_dyld_image_count — _anti_debug+0x78 (call)"
+            },
+            {
+              "address": "0x1000041d0",
+              "text": "_dyld_image_count — _anti_debug+0x94 (call)"
+            },
+            {
+              "address": "0x1000041e0",
+              "text": "_dyld_get_image_name — _anti_debug+0xa4 (call)"
+            }
+          ]
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.memprotect",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Cambio de permisos de memoria (parcheo en runtime) (1 usos)",
+          "detail": "Permite escribir código en memoria o crear zonas ejecutables. En: _anti_debug.",
+          "address": "0x100004290",
+          "evidence": [
+            {
+              "address": "0x100004290",
+              "text": "mprotect — _anti_debug+0x154 (call)"
+            }
+          ]
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.antidebug",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Interrogación del sistema / anti-debug (2 usos)",
+          "detail": "Comprueba si hay un depurador (P_TRACED, puertos de excepción, ptrace). En: _anti_debug.",
+          "address": "0x100004174",
+          "evidence": [
+            {
+              "address": "0x100004174",
+              "text": "sysctlbyname — _anti_debug+0x38 (call)"
+            },
+            {
+              "address": "0x10000418c",
+              "text": "ptrace — _anti_debug+0x50 (dlsym)"
+            }
+          ],
+          "undo": "Para depurar tu propio binario: salta o neutraliza las llamadas listadas (breakpoint en el sitio y retorno 0)."
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.hidden_imports",
+          "severity": "high",
+          "confidence": "high",
+          "title": "3 APIs sensibles resueltas con dlsym",
+          "detail": "Se buscan por nombre en tiempo de ejecución para esconderlas de la tabla de imports.",
+          "address": "0x10000418c",
+          "evidence": [
+            {
+              "address": "0x10000418c",
+              "text": "ptrace — _anti_debug+0x50 (dlsym)"
+            },
+            {
+              "address": "0x10000423c",
+              "text": "frida_agent_main — _anti_debug+0x100 (dlsym)"
+            },
+            {
+              "address": "0x100004250",
+              "text": "MSHookFunction — _anti_debug+0x114 (dlsym)"
+            }
+          ],
+          "undo": "Pon un breakpoint en dlsym (o lee los argumentos x1 en estos sitios) para ver qué se resuelve."
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.inline_syscall",
+          "severity": "high",
+          "confidence": "high",
+          "title": "1 syscalls inline (svc #0x80)",
+          "detail": "Llamadas directas al kernel sin pasar por libSystem: evitan hooks y breakpoints en las funciones de librería.",
+          "address": "0x100004754",
+          "evidence": [
+            {
+              "address": "0x100004754",
+              "text": "svc en _inline_syscall_exit+0x14 — syscall 26 (ptrace)"
+            }
+          ],
+          "undo": "Pon el breakpoint en la propia instrucción svc (no en la función de librería) o emula la función."
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.jailbreak",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Detección de jailbreak (3 indicadores)",
+          "detail": "Comprueba rutas, esquemas URL o librerías típicas de dispositivos con jailbreak.",
+          "address": "0x100004a6a",
+          "evidence": [
+            {
+              "address": "0x100004a6a",
+              "text": "\"/Applications/Cydia.app\" ← _anti_debug+0xc4"
+            },
+            {
+              "address": "0x100004a82",
+              "text": "\"/usr/sbin/sshd\" ← _anti_debug+0xd8"
+            },
+            {
+              "address": "0x100004a91",
+              "text": "\"/var/jb/usr/lib/libellekit.dylib\" ← _anti_debug+0xec"
+            }
+          ],
+          "undo": "Las comprobaciones están en las funciones que usan estas strings (ver evidencias)."
+        },
+        {
+          "stage": "control_flow",
+          "id": "control.instrumentation",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Detección de instrumentación/hooking (2 indicadores)",
+          "detail": "Busca Frida, Substrate u otras herramientas de hooking.",
+          "address": "0x100004ab2",
+          "evidence": [
+            {
+              "address": "0x100004ab2",
+              "text": "\"frida_agent_main\" ← _anti_debug+0x100"
+            },
+            {
+              "address": "0x100004ac3",
+              "text": "\"MSHookFunction\" ← _anti_debug+0x114"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "title": "APIs de alteración de control",
+          "columns": [
+            "Grupo",
+            "API",
+            "Desde",
+            "Vía"
+          ],
+          "rows": [
+            [
+              {
+                "text": "Swizzling / sustitución de métodos"
+              },
+              {
+                "text": "method_exchangeImplementations"
+              },
+              {
+                "text": "+[Swizzler load]+0x60",
+                "address": "0x1000042fc"
+              },
+              {
+                "text": "tailcall"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "dlopen"
+              },
+              {
+                "text": "_anti_debug+0x48",
+                "address": "0x100004184"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "dlsym"
+              },
+              {
+                "text": "_anti_debug+0x58",
+                "address": "0x100004194"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "dlsym"
+              },
+              {
+                "text": "_anti_debug+0x10c",
+                "address": "0x100004248"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "dlsym"
+              },
+              {
+                "text": "_anti_debug+0x120",
+                "address": "0x10000425c"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "objc_getClass"
+              },
+              {
+                "text": "+[Swizzler load]+0x14",
+                "address": "0x1000042b0"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "sel_registerName"
+              },
+              {
+                "text": "+[Swizzler load]+0x24",
+                "address": "0x1000042c0"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Carga y búsqueda dinámica de código"
+              },
+              {
+                "text": "sel_registerName"
+              },
+              {
+                "text": "+[Swizzler load]+0x40",
+                "address": "0x1000042dc"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Enumeración de imágenes cargadas (detección de inyección)"
+              },
+              {
+                "text": "_dyld_image_count"
+              },
+              {
+                "text": "_anti_debug+0x78",
+                "address": "0x1000041b4"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Enumeración de imágenes cargadas (detección de inyección)"
+              },
+              {
+                "text": "_dyld_image_count"
+              },
+              {
+                "text": "_anti_debug+0x94",
+                "address": "0x1000041d0"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Enumeración de imágenes cargadas (detección de inyección)"
+              },
+              {
+                "text": "_dyld_get_image_name"
+              },
+              {
+                "text": "_anti_debug+0xa4",
+                "address": "0x1000041e0"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Cambio de permisos de memoria (parcheo en runtime)"
+              },
+              {
+                "text": "mprotect"
+              },
+              {
+                "text": "_anti_debug+0x154",
+                "address": "0x100004290"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Interrogación del sistema / anti-debug"
+              },
+              {
+                "text": "sysctlbyname"
+              },
+              {
+                "text": "_anti_debug+0x38",
+                "address": "0x100004174"
+              },
+              {
+                "text": "call"
+              }
+            ],
+            [
+              {
+                "text": "Interrogación del sistema / anti-debug"
+              },
+              {
+                "text": "ptrace"
+              },
+              {
+                "text": "_anti_debug+0x50",
+                "address": "0x10000418c"
+              },
+              {
+                "text": "dlsym"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "obfuscation",
+      "number": 13,
+      "title": "Detección de ofuscación",
+      "elapsed_ms": 0.09963000000000001,
+      "facts": [
+        [
+          "Strings descifradas por emulación",
+          "1"
+        ],
+        [
+          "Técnicas de ofuscación detectadas",
+          "6"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.cff",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Control-flow flattening en _flattened",
+          "detail": "Bloque despachador 0x1000040a4 con 6 predecesores (4 vuelven atrás) de 11 bloques.",
+          "address": "0x1000040a4",
+          "evidence": [
+            {
+              "address": "0x100004024",
+              "text": "función _flattened (11 bloques)"
+            },
+            {
+              "address": "0x1000040a4",
+              "text": "despachador ← 6 bloques"
+            }
+          ],
+          "undo": "Sigue la variable de estado: para cada bloque, calcula el siguiente estado (constante) y reconstruye las aristas directas; la emulación (iteración 8) lo automatiza."
+        },
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.xor_routine",
+          "severity": "medium",
+          "confidence": "medium",
+          "title": "1 rutinas de descifrado XOR",
+          "detail": "Bucles que leen bytes, aplican XOR y los escriben: descifrado de strings o datos en tiempo de ejecución.",
+          "address": "0x100004000",
+          "evidence": [
+            {
+              "address": "0x100004000",
+              "text": "_xor_decrypt — bucle con 1 EOR + carga + guardado"
+            },
+            {
+              "address": "0x10000464c",
+              "text": "emulado desde _main+0x40 → \"https://secret.example.com\""
+            }
+          ],
+          "undo": "Mira qué datos reciben (argumentos en los sitios de llamada) y aplica la misma clave; la etapa 5 ya intenta XOR de un byte automáticamente."
+        },
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.opaque",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "1 predicados opacos",
+          "detail": "Saltos condicionales sobre registros constantes: una rama es código muerto puesto para confundir.",
+          "address": "0x100004760",
+          "evidence": [
+            {
+              "address": "0x100004760",
+              "text": "_opaque_guard+0x4: x8=0x0 → el salto NUNCA se toma"
+            }
+          ],
+          "undo": "Sustituye el salto por incondicional (o elimina la rama muerta) al leer el código."
+        },
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.udf",
+          "severity": "medium",
+          "confidence": "medium",
+          "title": "1 instrucciones udf dentro de funciones",
+          "detail": "Instrucciones inválidas en medio de código vivo: rompen el desensamblado lineal o esconden datos/claves entre el código.",
+          "address": "0x100004778",
+          "evidence": [
+            {
+              "address": "0x100004778",
+              "text": "udf #0x4242 en _udf_trick+0x4"
+            }
+          ],
+          "undo": "Trata esos bytes como datos y sigue el flujo real (los saltos los esquivan)."
+        },
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.thunk_chains",
+          "severity": "low",
+          "confidence": "high",
+          "title": "2 cadenas de thunks",
+          "detail": "Funciones que solo saltan a otra que solo salta…: ocultan el destino real.",
+          "address": "0x100004784",
+          "evidence": [
+            {
+              "address": "0x100004784",
+              "text": "_thunk_a → … (3 saltos) → _opaque_guard"
+            },
+            {
+              "address": "0x100004788",
+              "text": "_thunk_b → … (2 saltos) → _opaque_guard"
+            }
+          ],
+          "undo": "Reva ya resuelve cada cadena hasta la implementación final (columna thunk→)."
+        },
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.interleaved",
+          "severity": "medium",
+          "confidence": "medium",
+          "title": "Tabla de punteros mezclados con datos en __DATA,__vdata",
+          "detail": "3 punteros y 3 valores no-puntero intercalados en una sección propia: suele ser una tabla cifrada/indexada (p. ej. punteros XOR o índices de strings).",
+          "address": "0x10000c028",
+          "evidence": [],
+          "undo": "Exporta la sección y prueba a descifrar las entradas no-puntero (XOR con constantes de las funciones que la leen)."
+        }
+      ],
+      "tables": [
+        {
+          "title": "Secciones no estándar",
+          "columns": [
+            "Sección",
+            "Tamaño",
+            "Entropía",
+            "Punteros",
+            "Otros datos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "__DATA,__vdata",
+                "address": "0x10000c028"
+              },
+              {
+                "text": "48"
+              },
+              {
+                "text": "2.29"
+              },
+              {
+                "text": "3"
+              },
+              {
+                "text": "3"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "report",
+      "number": 14,
+      "title": "Informe consolidado",
+      "elapsed_ms": 0.050630999999999995,
+      "facts": [
+        [
+          "Hallazgos totales",
+          "29"
+        ],
+        [
+          "Puntuación de dificultad",
+          "10.0/10"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Hallazgos por gravedad",
+          "columns": [
+            "Gravedad",
+            "Nº"
+          ],
+          "rows": [
+            [
+              {
+                "text": "alta"
+              },
+              {
+                "text": "9"
+              }
+            ],
+            [
+              {
+                "text": "media"
+              },
+              {
+                "text": "10"
+              }
+            ],
+            [
+              {
+                "text": "baja"
+              },
+              {
+                "text": "4"
+              }
+            ],
+            [
+              {
+                "text": "info"
+              },
+              {
+                "text": "6"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Protecciones detectadas",
+          "columns": [
+            "Técnica",
+            "Gravedad",
+            "Dónde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "Swizzling / sustitución de métodos (1 usos)"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x1000042fc",
+                "address": "0x1000042fc"
+              }
+            ],
+            [
+              {
+                "text": "Enumeración de imágenes cargadas (detección de inyección) (3 usos)"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x1000041b4",
+                "address": "0x1000041b4"
+              }
+            ],
+            [
+              {
+                "text": "Cambio de permisos de memoria (parcheo en runtime) (1 usos)"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x100004290",
+                "address": "0x100004290"
+              }
+            ],
+            [
+              {
+                "text": "Interrogación del sistema / anti-debug (2 usos)"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x100004174",
+                "address": "0x100004174"
+              }
+            ],
+            [
+              {
+                "text": "3 APIs sensibles resueltas con dlsym"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x10000418c",
+                "address": "0x10000418c"
+              }
+            ],
+            [
+              {
+                "text": "1 syscalls inline (svc #0x80)"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x100004754",
+                "address": "0x100004754"
+              }
+            ],
+            [
+              {
+                "text": "Detección de jailbreak (3 indicadores)"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x100004a6a",
+                "address": "0x100004a6a"
+              }
+            ],
+            [
+              {
+                "text": "Detección de instrumentación/hooking (2 indicadores)"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x100004ab2",
+                "address": "0x100004ab2"
+              }
+            ],
+            [
+              {
+                "text": "Control-flow flattening en _flattened"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x1000040a4",
+                "address": "0x1000040a4"
+              }
+            ],
+            [
+              {
+                "text": "1 rutinas de descifrado XOR"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x100004000",
+                "address": "0x100004000"
+              }
+            ],
+            [
+              {
+                "text": "1 predicados opacos"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x100004760",
+                "address": "0x100004760"
+              }
+            ],
+            [
+              {
+                "text": "1 instrucciones udf dentro de funciones"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x100004778",
+                "address": "0x100004778"
+              }
+            ],
+            [
+              {
+                "text": "Tabla de punteros mezclados con datos en __DATA,__vdata"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x10000c028",
+                "address": "0x10000c028"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Inventario de secretos y endpoints",
+          "columns": [
+            "Tipo",
+            "Valor",
+            "Dónde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "secret"
+              },
+              {
+                "text": "Posible secreto: \"eyJ1c2VyIjoiZGVtbyIsInJvbGUiOiJhZG1pbiIsImV4cCI6…\""
+              },
+              {
+                "text": "0x1000049f6",
+                "address": "0x1000049f6"
+              }
+            ],
+            [
+              {
+                "text": "xor"
+              },
+              {
+                "text": "String cifrada con XOR (clave 0x5a): \"https://secret.example.com\""
+              },
+              {
+                "text": "0x100004944",
+                "address": "0x100004944"
+              }
+            ],
+            [
+              {
+                "text": "key"
+              },
+              {
+                "text": "Posible clave embebida: _kEmbeddedKey (32 bytes)"
+              },
+              {
+                "text": "0x1000048fc",
+                "address": "0x1000048fc"
+              }
+            ],
+            [
+              {
+                "text": "key"
+              },
+              {
+                "text": "Posible IV/nonce embebida: _kIV (16 bytes)"
+              },
+              {
+                "text": "0x10000491c",
+                "address": "0x10000491c"
+              }
+            ],
+            [
+              {
+                "text": "pem"
+              },
+              {
+                "text": "Clave pública/certificado embebido (PEM)"
+              },
+              {
+                "text": "0x10000495f",
+                "address": "0x10000495f"
+              }
+            ],
+            [
+              {
+                "text": "endpoint (dominio)"
+              },
+              {
+                "text": "telemetry.audit-demo.net"
+              },
+              {
+                "text": "0x100004bb6",
+                "address": "0x100004bb6"
+              }
+            ],
+            [
+              {
+                "text": "endpoint (WebSocket)"
+              },
+              {
+                "text": "wss://ws.audit-demo.com/live"
+              },
+              {
+                "text": "0x100004c12",
+                "address": "0x100004c12"
+              }
+            ],
+            [
+              {
+                "text": "endpoint (IP)"
+              },
+              {
+                "text": "203.0.113.77:9001"
+              },
+              {
+                "text": "0x100004c12",
+                "address": "0x100004c12"
+              }
+            ],
+            [
+              {
+                "text": "endpoint (URL)"
+              },
+              {
+                "text": "https://api.audit-demo.com/v2/auth/login"
+              },
+              {
+                "text": "0x1000080f0",
+                "address": "0x1000080f0"
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "total_ms": 1.4672
+}

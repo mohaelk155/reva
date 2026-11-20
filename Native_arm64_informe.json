@@ -1,0 +1,818 @@
+{
+  "tool": "Reva 0.1.0",
+  "file": "Native_arm64.so",
+  "arch": "arm64",
+  "file_type": "ELF shared object (.so) · libnative.so",
+  "summary": [
+    "Qué es: ELF shared object (.so) · libnative.so arm64 para Linux/Android; 6 funciones, 0 clases ObjC y 2 strings.",
+    "Arquitectura: clases principales ; librerías detectadas: ninguna.",
+    "Red: 1 endpoints.",
+    "Cripto y datos: algoritmos ninguno; 0 claves/IV embebidos probables; 0 PEM; persistencia: ninguna detectada.",
+    "Protecciones: strings/datos cifrados con XOR, confusión de símbolos — puntuación de dificultad 2.5/10."
+  ],
+  "score": {
+    "value": 2.5,
+    "reasons": [
+      [
+        "strings/datos cifrados con XOR",
+        1.0
+      ],
+      [
+        "confusión de símbolos",
+        0.5
+      ]
+    ]
+  },
+  "stages": [
+    {
+      "stage": "format",
+      "number": 1,
+      "title": "Formato y estructura",
+      "elapsed_ms": 0.565701,
+      "facts": [
+        [
+          "Fichero",
+          "Native_arm64.so"
+        ],
+        [
+          "Tipo",
+          "ELF shared object (.so) · libnative.so"
+        ],
+        [
+          "Arquitectura",
+          "arm64"
+        ],
+        [
+          "Tamaño del slice",
+          "4776 bytes"
+        ],
+        [
+          "Flags",
+          "PIE"
+        ],
+        [
+          "Segmentos / secciones",
+          "3 / 18"
+        ],
+        [
+          "Fixups",
+          "None"
+        ],
+        [
+          "Cifrado",
+          "sin LC_ENCRYPTION_INFO"
+        ],
+        [
+          "Firma",
+          "sin firma"
+        ],
+        [
+          "Librerías dinámicas",
+          "0"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "format",
+          "id": "format.unsigned",
+          "severity": "info",
+          "confidence": "high",
+          "title": "Sin firma de código",
+          "detail": "No hay LC_CODE_SIGNATURE: el binario debe firmarse para ejecutarse en iOS.",
+          "evidence": []
+        }
+      ],
+      "tables": []
+    },
+    {
+      "stage": "symbols",
+      "number": 2,
+      "title": "Símbolos y exportaciones",
+      "elapsed_ms": 0.008497,
+      "facts": [
+        [
+          "Símbolos",
+          "21"
+        ],
+        [
+          "Locales / externos / importados",
+          "12 / 5 / 4"
+        ],
+        [
+          "Exports",
+          "5"
+        ],
+        [
+          "Function starts",
+          "0"
+        ],
+        [
+          "Funciones sin nombre (sub_)",
+          "0 de 6"
+        ],
+        [
+          "Nombradas desde metadatos ObjC",
+          "0"
+        ],
+        [
+          "Binds clásicos",
+          "4"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Imports por librería",
+          "columns": [
+            "Librería",
+            "Nº",
+            "Ejemplos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "?"
+              },
+              {
+                "text": "4"
+              },
+              {
+                "text": "malloc, memcpy, printf, strlen"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "classes",
+      "number": 3,
+      "title": "Clases y objetos",
+      "elapsed_ms": 0.004667,
+      "facts": [
+        [
+          "Clases",
+          "0"
+        ],
+        [
+          "Categorías",
+          "0"
+        ],
+        [
+          "Protocolos",
+          "0"
+        ],
+        [
+          "Métodos",
+          "0"
+        ],
+        [
+          "Ivars",
+          "0"
+        ],
+        [
+          "Propiedades",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": []
+    },
+    {
+      "stage": "functions",
+      "number": 4,
+      "title": "Funciones y flujo de control",
+      "elapsed_ms": 0.01913,
+      "facts": [
+        [
+          "Funciones",
+          "6"
+        ],
+        [
+          "Instrucciones / bloques",
+          "75 / 12"
+        ],
+        [
+          "Tamaño medio",
+          "50 bytes"
+        ],
+        [
+          "Cobertura de __text",
+          "100.0% (0 huecos)"
+        ],
+        [
+          "Thunks",
+          "0"
+        ],
+        [
+          "noreturn",
+          "0"
+        ],
+        [
+          "Jump tables (switch)",
+          "0"
+        ],
+        [
+          "Origen de la detección",
+          "symbol 6"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Funciones más grandes",
+          "columns": [
+            "Función",
+            "Tamaño",
+            "Bloques",
+            "Llamadas"
+          ],
+          "rows": [
+            [
+              {
+                "text": "check_license",
+                "address": "0x6a8"
+              },
+              {
+                "text": "176"
+              },
+              {
+                "text": "4"
+              },
+              {
+                "text": "6"
+              }
+            ],
+            [
+              {
+                "text": "compute",
+                "address": "0x670"
+              },
+              {
+                "text": "56"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "xor_decrypt",
+                "address": "0x62c"
+              },
+              {
+                "text": "44"
+              },
+              {
+                "text": "4"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "op_add",
+                "address": "0x658"
+              },
+              {
+                "text": "8"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "op_mul",
+                "address": "0x660"
+              },
+              {
+                "text": "8"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "op_xor",
+                "address": "0x668"
+              },
+              {
+                "text": "8"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "strings",
+      "number": 5,
+      "title": "Strings y referencias",
+      "elapsed_ms": 0.056987,
+      "facts": [
+        [
+          "Strings (sin metadatos ObjC)",
+          "2"
+        ],
+        [
+          "CFStrings",
+          "0"
+        ],
+        [
+          "Selectores ObjC",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Strings por categoría",
+          "columns": [
+            "Categoría",
+            "Nº",
+            "Ejemplos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "url"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "\"https://api.native-demo.com/v1/license/c…\""
+              }
+            ],
+            [
+              {
+                "text": "format"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "\"%s %s %s⏎\""
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "call_graph",
+      "number": 6,
+      "title": "Grafo de llamadas",
+      "elapsed_ms": 0.014052,
+      "facts": [
+        [
+          "Nodos / aristas",
+          "6 / 1"
+        ],
+        [
+          "Raíces (sin llamantes locales)",
+          "5"
+        ],
+        [
+          "Hojas (no llaman a nada local)",
+          "5"
+        ],
+        [
+          "Subsistemas (componentes con ≥2 funciones)",
+          "1"
+        ],
+        [
+          "Ciclos de recursión",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Más llamadas (fan-in)",
+          "columns": [
+            "Función",
+            "Llamantes",
+            "Llama a"
+          ],
+          "rows": [
+            [
+              {
+                "text": "op_mul",
+                "address": "0x660"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Más llamadoras (fan-out)",
+          "columns": [
+            "Función",
+            "Llama a",
+            "Llamantes"
+          ],
+          "rows": [
+            [
+              {
+                "text": "check_license",
+                "address": "0x6a8"
+              },
+              {
+                "text": "1"
+              },
+              {
+                "text": "0"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Subsistemas más grandes",
+          "columns": [
+            "Funciones",
+            "Ejemplos"
+          ],
+          "rows": [
+            [
+              {
+                "text": "2"
+              },
+              {
+                "text": "op_mul, check_license"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "entry_points",
+      "number": 7,
+      "title": "Puntos de entrada",
+      "elapsed_ms": 0.006693,
+      "facts": [
+        [
+          "Funciones exportadas (API de la dylib)",
+          "3"
+        ],
+        [
+          "Puntos de entrada",
+          "4"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Puntos de entrada",
+          "columns": [
+            "Tipo",
+            "Función",
+            "Cuándo se ejecuta"
+          ],
+          "rows": [
+            [
+              {
+                "text": "callback (puntero en datos)"
+              },
+              {
+                "text": "xor_decrypt",
+                "address": "0x62c"
+              },
+              {
+                "text": "invocado indirectamente"
+              }
+            ],
+            [
+              {
+                "text": "callback (puntero en datos)"
+              },
+              {
+                "text": "op_add",
+                "address": "0x658"
+              },
+              {
+                "text": "invocado indirectamente"
+              }
+            ],
+            [
+              {
+                "text": "callback (puntero en datos)"
+              },
+              {
+                "text": "op_mul",
+                "address": "0x660"
+              },
+              {
+                "text": "invocado indirectamente"
+              }
+            ],
+            [
+              {
+                "text": "callback (puntero en datos)"
+              },
+              {
+                "text": "op_xor",
+                "address": "0x668"
+              },
+              {
+                "text": "invocado indirectamente"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "resources",
+      "number": 8,
+      "title": "Recursos y assets",
+      "elapsed_ms": 0.076893,
+      "facts": [
+        [
+          "Info.plist embebido",
+          "no (en una app está en el bundle, junto al ejecutable)"
+        ],
+        [
+          "Recursos referenciados",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": []
+    },
+    {
+      "stage": "crypto",
+      "number": 9,
+      "title": "Criptografía y secretos",
+      "elapsed_ms": 0.047401000000000006,
+      "facts": [
+        [
+          "Llamadas a APIs criptográficas",
+          "0"
+        ],
+        [
+          "Algoritmos por constantes",
+          "ninguno"
+        ]
+      ],
+      "findings": [],
+      "tables": []
+    },
+    {
+      "stage": "network",
+      "number": 10,
+      "title": "Red y endpoints",
+      "elapsed_ms": 0.016082999999999997,
+      "facts": [
+        [
+          "Endpoints",
+          "1"
+        ],
+        [
+          "Dominios",
+          "api.native-demo.com"
+        ],
+        [
+          "Pila de red",
+          ""
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Mapa de endpoints",
+          "columns": [
+            "Endpoint",
+            "Tipo",
+            "Usado en"
+          ],
+          "rows": [
+            [
+              {
+                "text": "https://api.native-demo.com/v1/license/check",
+                "address": "0x4f2"
+              },
+              {
+                "text": "URL"
+              },
+              {
+                "text": "check_license+0x78"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "persistence",
+      "number": 11,
+      "title": "Persistencia",
+      "elapsed_ms": 0.006744,
+      "facts": [
+        [
+          "Operaciones de persistencia",
+          "0"
+        ]
+      ],
+      "findings": [],
+      "tables": []
+    },
+    {
+      "stage": "control_flow",
+      "number": 12,
+      "title": "Alteraciones de control",
+      "elapsed_ms": 0.008674000000000001,
+      "facts": [],
+      "findings": [],
+      "tables": []
+    },
+    {
+      "stage": "obfuscation",
+      "number": 13,
+      "title": "Detección de ofuscación",
+      "elapsed_ms": 0.024321,
+      "facts": [
+        [
+          "Técnicas de ofuscación detectadas",
+          "2"
+        ]
+      ],
+      "findings": [
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.xor_routine",
+          "severity": "medium",
+          "confidence": "medium",
+          "title": "1 rutinas de descifrado XOR",
+          "detail": "Bucles que leen bytes, aplican XOR y los escriben: descifrado de strings o datos en tiempo de ejecución.",
+          "address": "0x62c",
+          "evidence": [
+            {
+              "address": "0x62c",
+              "text": "xor_decrypt — bucle con 1 EOR + carga + guardado"
+            }
+          ],
+          "undo": "Mira qué datos reciben (argumentos en los sitios de llamada) y aplica la misma clave; la etapa 5 ya intenta XOR de un byte automáticamente."
+        },
+        {
+          "stage": "obfuscation",
+          "id": "obfuscation.symbol_confusion",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Confusión de símbolos",
+          "detail": "Stubs o símbolos con nombre de API del sistema que en realidad apuntan a código propio: engaña al decompilador.",
+          "address": "0x780",
+          "evidence": [
+            {
+              "address": "0x780",
+              "text": "stub xor_decrypt apunta a código local 0x62c (xor_decrypt)"
+            }
+          ],
+          "undo": "Ignora el nombre: sigue la dirección real del destino (evidencias)."
+        }
+      ],
+      "tables": []
+    },
+    {
+      "stage": "report",
+      "number": 14,
+      "title": "Informe consolidado",
+      "elapsed_ms": 0.022868,
+      "facts": [
+        [
+          "Hallazgos totales",
+          "3"
+        ],
+        [
+          "Puntuación de dificultad",
+          "2.5/10"
+        ]
+      ],
+      "findings": [],
+      "tables": [
+        {
+          "title": "Hallazgos por gravedad",
+          "columns": [
+            "Gravedad",
+            "Nº"
+          ],
+          "rows": [
+            [
+              {
+                "text": "alta"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "media"
+              },
+              {
+                "text": "1"
+              }
+            ],
+            [
+              {
+                "text": "baja"
+              },
+              {
+                "text": "0"
+              }
+            ],
+            [
+              {
+                "text": "info"
+              },
+              {
+                "text": "1"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Protecciones detectadas",
+          "columns": [
+            "Técnica",
+            "Gravedad",
+            "Dónde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "1 rutinas de descifrado XOR"
+              },
+              {
+                "text": "media"
+              },
+              {
+                "text": "0x62c",
+                "address": "0x62c"
+              }
+            ],
+            [
+              {
+                "text": "Confusión de símbolos"
+              },
+              {
+                "text": "alta"
+              },
+              {
+                "text": "0x780",
+                "address": "0x780"
+              }
+            ]
+          ]
+        },
+        {
+          "title": "Inventario de secretos y endpoints",
+          "columns": [
+            "Tipo",
+            "Valor",
+            "Dónde"
+          ],
+          "rows": [
+            [
+              {
+                "text": "endpoint (URL)"
+              },
+              {
+                "text": "https://api.native-demo.com/v1/license/check"
+              },
+              {
+                "text": "0x4f2",
+                "address": "0x4f2"
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "total_ms": 4.154607
+}

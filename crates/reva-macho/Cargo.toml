@@ -1,0 +1,18 @@
+[package]
+name = "reva-macho"
+description = "Parser Mach-O de Reva: fat, load commands, chained fixups, símbolos y Objective-C"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+goblin = { version = "0.10", default-features = false, features = ["std", "elf32", "elf64", "pe32", "pe64", "endian_fd"] }
+reva-core.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

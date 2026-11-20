@@ -1,0 +1,1336 @@
+//! `reva`: CLI headless de Reva.
+//!
+//! ```text
+//! reva info     <fichero> [--arch arm64] [--json] [--types]
+//! reva sections <fichero>
+//! reva classes  <fichero> [--filter Auth] [--tree] [--json]
+//! reva fixups   <fichero> [--limit 50] [--json]
+//! reva symbols  <fichero> [--filter x] [--imports|--exports]
+//! reva dylibs   <fichero>
+//! reva functions <fichero> [--filter x] [--json]
+//! reva disasm   <fichero> <dirección|nombre> [--count N]
+//! reva strings  <fichero> [--filter x] [--category url] [--json]
+//! reva xrefs    <fichero> <dirección|nombre>
+//! reva stubs    <fichero>
+//! reva export   <fichero> [--prefix P | --class C | --contains T | --range A-B | --function N… | --all]
+//!               [--depth N] [--format md|txt|json|html] [-o salida]
+//! reva audit    <fichero> [--format md|html|json|txt] [-o informe]   (ANALIZAR TODO)
+//! reva script   <fichero> <script.py> [args…]     (Python compatible con IDAPython)
+//! reva python   <fichero> [-c código]             (consola Python interactiva)
+//! reva mcp      [fichero]                          (servidor MCP para Claude)
+//! reva emu      <fichero> <función|0xsitio> [args…] [--call] [--steps N]
+//! reva diff     <antiguo> <nuevo> [--format txt|md|html|json] [-o informe] [--func A[:B]]
+//! ```
+
+use clap::{Parser, Subcommand};
+use reva_core::Arch;
+use reva_macho::commands::Segment;
+use reva_macho::fixups::FixupKind;
+use reva_macho::image::{Container, MachFile, MachO, Ptr};
+use reva_macho::objc::{parse_objc, ObjcMetadata};
+use reva_macho::symbols::SymbolKind;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+/// `println!` que termina en silencio si la salida se cierra (`reva … | head`).
+macro_rules! outln {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        if let Err(e) = writeln!(std::io::stdout().lock(), $($t)*) {
+            if e.kind() == std::io::ErrorKind::BrokenPipe {
+                std::process::exit(0);
+            }
+        }
+    }};
+}
+
+// Después de la macro para que el módulo pueda usar `outln!`.
+mod analysis;
+mod mcp;
+mod python;
+
+#[derive(Parser)]
+#[command(
+    name = "reva",
+    version,
+    about = "Reva — análisis estático de binarios (Mach-O)"
+)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(clap::Args)]
+struct Target {
+    /// Fichero Mach-O / fat / dylib.
+    file: PathBuf,
+    /// Arquitectura del fat binary (arm64, arm64e, x86_64...).
+    #[arg(long)]
+    arch: Option<String>,
+    /// Salida JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Resumen: formato, secciones, dylibs y clases con métodos e IMP.
+    Info {
+        #[command(flatten)]
+        t: Target,
+        /// Muestra también los type encodings de cada método.
+        #[arg(long)]
+        types: bool,
+    },
+    /// Segmentos y secciones con permisos, offsets y tamaños.
+    Sections {
+        #[command(flatten)]
+        t: Target,
+    },
+    /// Clases ObjC, categorías y protocolos.
+    Classes {
+        #[command(flatten)]
+        t: Target,
+        /// Solo clases cuyo nombre contenga este texto.
+        #[arg(long)]
+        filter: Option<String>,
+        /// Árbol de herencia.
+        #[arg(long)]
+        tree: bool,
+    },
+    /// Tipos Swift (clases, structs, enums con sus campos), protocolos y conformidades.
+    Swift {
+        #[command(flatten)]
+        t: Target,
+        /// Solo tipos cuyo nombre contenga este texto.
+        #[arg(long)]
+        filter: Option<String>,
+    },
+    /// Decompila una función a pseudo-C (ARM64). Sin función: todas.
+    Decompile {
+        #[command(flatten)]
+        t: Target,
+        /// Nombre o dirección de la función.
+        func: Option<String>,
+        /// Muestra la dirección de origen de cada línea.
+        #[arg(long)]
+        addrs: bool,
+    },
+    /// Desenmaraña un símbolo (Swift, C++, MSVC, Rust).
+    Demangle {
+        /// Símbolos mangled.
+        #[arg(required = true)]
+        names: Vec<String>,
+    },
+    /// Chained fixups / binds resueltos.
+    Fixups {
+        #[command(flatten)]
+        t: Target,
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
+    },
+    /// Tabla de símbolos.
+    Symbols {
+        #[command(flatten)]
+        t: Target,
+        #[arg(long)]
+        filter: Option<String>,
+        #[arg(long)]
+        imports: bool,
+        #[arg(long)]
+        exports: bool,
+    },
+    /// Librerías enlazadas.
+    Dylibs {
+        #[command(flatten)]
+        t: Target,
+    },
+    /// Funciones detectadas (con origen, tamaño, llamantes y cobertura).
+    Functions {
+        #[command(flatten)]
+        t: Target,
+        #[arg(long)]
+        filter: Option<String>,
+    },
+    /// Desensamblado anotado de una función (o N instrucciones con --count).
+    Disasm {
+        #[command(flatten)]
+        t: Target,
+        /// Dirección (0x…) o nombre (`_main`, `-[Clase sel]`, `sub_…`).
+        #[arg(allow_hyphen_values = true, required_unless_present = "all")]
+        what: Option<String>,
+        /// Instrucciones lineales en vez de la función entera.
+        #[arg(long)]
+        count: Option<usize>,
+        /// Todas las funciones del binario.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Strings clasificadas con sus referencias.
+    Strings {
+        #[command(flatten)]
+        t: Target,
+        #[arg(long)]
+        filter: Option<String>,
+        /// url, domain, path, format, base64, entropy, selector, class, type, error, text
+        #[arg(long)]
+        category: Option<String>,
+        /// Incluye selectores, nombres de clase y type encodings ObjC.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Referencias cruzadas hacia y desde una dirección o nombre.
+    Xrefs {
+        #[command(flatten)]
+        t: Target,
+        #[arg(allow_hyphen_values = true)]
+        what: String,
+    },
+    /// Ejecuta un script Python (API reva + idc/idautils/idaapi compatibles con IDAPython).
+    Script {
+        /// Binario a analizar.
+        file: PathBuf,
+        /// Script .py.
+        script: PathBuf,
+        /// Argumentos para el script (sys.argv[1:]).
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+        #[arg(long)]
+        arch: Option<String>,
+    },
+    /// Servidor MCP por stdio: Claude (u otro asistente) consulta el binario directamente.
+    Mcp {
+        file: Option<PathBuf>,
+        #[arg(long)]
+        arch: Option<String>,
+    },
+    /// Emula una función ARM64 (o, con --call, la llamada de un sitio con sus argumentos reales).
+    Emu {
+        file: PathBuf,
+        /// Función (nombre o dirección) o, con --call, la dirección de la instrucción BL.
+        target: String,
+        /// Argumentos x0..x7: 123, 0x10, "texto", hex:de ad, buf:256
+        #[arg(allow_hyphen_values = true)]
+        args: Vec<String>,
+        #[arg(long)]
+        call: bool,
+        #[arg(long, default_value_t = 2_000_000)]
+        steps: u64,
+        #[arg(long)]
+        arch: Option<String>,
+    },
+    /// Compara dos versiones: funciones, strings, clases, claves y constantes.
+    Diff {
+        /// Versión antigua.
+        a: PathBuf,
+        /// Versión nueva.
+        b: PathBuf,
+        /// txt (por defecto, en pantalla), md, html o json.
+        #[arg(long)]
+        format: Option<String>,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Muestra una función lado a lado (nombre o dirección en A; opcional `:` B).
+        #[arg(long)]
+        func: Option<String>,
+        #[arg(long)]
+        arch: Option<String>,
+    },
+    /// Consola Python interactiva sobre el binario (o ejecuta `-c código`).
+    Python {
+        file: PathBuf,
+        #[arg(short = 'c')]
+        code: Option<String>,
+        #[arg(long)]
+        arch: Option<String>,
+    },
+    /// ANALIZAR TODO: las 14 etapas de auditoría y el informe consolidado.
+    Audit {
+        #[command(flatten)]
+        t: Target,
+        /// md, html, json o txt (por defecto: resumen en pantalla).
+        #[arg(long)]
+        format: Option<String>,
+        /// Fichero del informe ("-" = stdout).
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+    },
+    /// Stubs de importación y selector stubs.
+    Stubs {
+        #[command(flatten)]
+        t: Target,
+    },
+    /// Exporta funciones (+ dependencias) con desensamblado, strings y referencias.
+    Export {
+        #[command(flatten)]
+        t: Target,
+        /// Funciones cuyo nombre empieza por esto (p. ej. "-[AuthGateViewController").
+        #[arg(long, allow_hyphen_values = true)]
+        prefix: Option<String>,
+        /// Todos los métodos de una clase ObjC (incluye categorías).
+        #[arg(long)]
+        class: Option<String>,
+        /// Funciones cuyo nombre contiene el texto.
+        #[arg(long, allow_hyphen_values = true)]
+        contains: Option<String>,
+        /// Rango de direcciones: 0xINICIO-0xFIN.
+        #[arg(long)]
+        range: Option<String>,
+        /// Funciones concretas (nombre o dirección); repetible.
+        #[arg(long = "function", allow_hyphen_values = true)]
+        functions: Vec<String>,
+        /// Todo el binario.
+        #[arg(long)]
+        all: bool,
+        /// Niveles de dependencias a incluir.
+        #[arg(long, default_value_t = 1)]
+        depth: u32,
+        /// md, txt, json o html.
+        #[arg(long, default_value = "md")]
+        format: String,
+        /// Fichero de salida (por defecto: <binario>_<selección>.<ext>; "-" = stdout).
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+        /// Sin desensamblado (solo índice y referencias).
+        #[arg(long)]
+        no_disasm: bool,
+    },
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match run(cli) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("reva: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+pub(crate) type R<T> = Result<T, String>;
+
+fn load(t: &Target) -> R<Vec<u8>> {
+    std::fs::read(&t.file).map_err(|e| format!("{}: {e}", t.file.display()))
+}
+
+fn with_image<F: FnOnce(&MachFile, &MachO) -> R<()>>(t: &Target, f: F) -> R<()> {
+    let data = load(t)?;
+    let file = MachFile::open(&data).map_err(|e| e.to_string())?;
+    let arch = match &t.arch {
+        Some(a) => Some(Arch::parse(a).ok_or_else(|| format!("arquitectura desconocida: {a}"))?),
+        None => None,
+    };
+    let img = file.image(arch).map_err(|e| e.to_string())?;
+    f(&file, &img)
+}
+
+fn with_analysis<F: FnOnce(&MachO, &reva_analysis::Analysis) -> R<()>>(t: &Target, f: F) -> R<()> {
+    with_image(t, |_, img| {
+        let objc = parse_objc(img);
+        let a = reva_analysis::analyze(img, &objc);
+        f(img, &a)
+    })
+}
+
+pub(crate) fn print_json<T: Serialize>(v: &T) -> R<()> {
+    let s = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
+    let mut out = std::io::stdout().lock();
+    match writeln!(out, "{s}") {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => std::process::exit(0),
+        r => r.map_err(|e| e.to_string()),
+    }
+}
+
+fn run(cli: Cli) -> R<()> {
+    match cli.cmd {
+        Cmd::Info { t, types } => with_image(&t, |file, img| {
+            let objc = parse_objc(img);
+            if t.json {
+                print_json(&InfoJson::build(file, img, &objc))
+            } else {
+                print_info(file, img, &objc, types);
+                Ok(())
+            }
+        }),
+        Cmd::Sections { t } => with_image(&t, |_, img| {
+            if t.json {
+                return print_json(&img.segments);
+            }
+            print_sections(img);
+            Ok(())
+        }),
+        Cmd::Classes { t, filter, tree } => with_image(&t, |_, img| {
+            let mut objc = parse_objc(img);
+            if let Some(f) = &filter {
+                objc.classes.retain(|c| c.name.contains(f.as_str()));
+                objc.categories
+                    .retain(|c| c.class_name.contains(f.as_str()) || c.name.contains(f.as_str()));
+            }
+            if t.json {
+                return print_json(&objc);
+            }
+            if tree {
+                print_tree(&objc);
+            } else {
+                print_classes(&objc, true);
+            }
+            Ok(())
+        }),
+        Cmd::Swift { t, filter } => with_analysis(&t, |_, a| {
+            let mut md = a.swift.clone();
+            if let Some(f) = &filter {
+                md.types.retain(|x| x.full_name.contains(f.as_str()));
+            }
+            if t.json {
+                return print_json(&md);
+            }
+            if md.is_empty() {
+                outln!("Sin metadatos Swift (__swift5_types vacío o ausente).");
+                return Ok(());
+            }
+            outln!(
+                "Tipos Swift: {}   Protocolos: {}   Conformidades: {}\n",
+                md.types.len(),
+                md.protocols.len(),
+                md.conformances.len()
+            );
+            for ty in &md.types {
+                outln!(
+                    "// {:#x}{}",
+                    ty.address,
+                    ty.access_function
+                        .map(|f| format!("  accessor {f:#x}"))
+                        .unwrap_or_default()
+                );
+                outln!(
+                    "{}\n",
+                    ty.declaration_with(|va| a
+                        .demangled
+                        .get(&va)
+                        .or_else(|| a.names.get(&va))
+                        .cloned())
+                );
+            }
+            for p in &md.protocols {
+                outln!("protocol {}  // {:#x}", p.full_name, p.address);
+            }
+            for (ty, p, wt) in &md.conformances {
+                outln!(
+                    "extension {ty}: {p}  // witness table {}",
+                    wt.map(|w| format!("{w:#x}")).unwrap_or_else(|| "-".into())
+                );
+            }
+            Ok(())
+        }),
+        Cmd::Decompile { t, func, addrs } => with_analysis(&t, |img, a| {
+            let targets: Vec<u64> = match &func {
+                Some(q) => {
+                    let va = a
+                        .resolve(q)
+                        .or_else(|| u64::from_str_radix(q.trim_start_matches("0x"), 16).ok())
+                        .ok_or_else(|| format!("no encuentro la función {q}"))?;
+                    vec![va]
+                }
+                None => a
+                    .functions
+                    .iter()
+                    .filter(|f| f.thunk_to.is_none())
+                    .map(|f| f.start)
+                    .collect(),
+            };
+            let mut all = Vec::new();
+            for va in targets {
+                match reva_decomp::decompile(img, a, va) {
+                    Ok(d) => {
+                        if t.json {
+                            all.push(d);
+                            continue;
+                        }
+                        for l in &d.lines {
+                            if addrs {
+                                match l.addr {
+                                    Some(x) => outln!("{x:>12x}  {}", l.text),
+                                    None => outln!("{:>12}  {}", "", l.text),
+                                }
+                            } else {
+                                outln!("{}", l.text);
+                            }
+                        }
+                        for w in &d.warnings {
+                            outln!("// aviso: {w}");
+                        }
+                        outln!();
+                    }
+                    Err(e) => outln!("// {va:#x}: {e}\n"),
+                }
+            }
+            if t.json {
+                return print_json(&all);
+            }
+            Ok(())
+        }),
+        Cmd::Demangle { names } => {
+            for n in &names {
+                outln!(
+                    "{}",
+                    reva_analysis::demangle::demangle(n).unwrap_or_else(|| n.clone())
+                );
+            }
+            Ok(())
+        }
+        Cmd::Fixups { t, limit } => with_image(&t, |_, img| print_fixups(img, limit, t.json)),
+        Cmd::Symbols {
+            t,
+            filter,
+            imports,
+            exports,
+        } => with_image(&t, |_, img| {
+            if exports {
+                let e: Vec<_> = img
+                    .exports
+                    .iter()
+                    .filter(|e| filter.as_ref().is_none_or(|f| e.name.contains(f.as_str())))
+                    .collect();
+                if t.json {
+                    return print_json(&e);
+                }
+                for x in e {
+                    outln!(
+                        "{:>18}  {}",
+                        x.address
+                            .map(|a| format!("{a:#x}"))
+                            .unwrap_or_else(|| "re-export".into()),
+                        x.name
+                    );
+                }
+                return Ok(());
+            }
+            let syms: Vec<_> = img
+                .symbols
+                .iter()
+                .filter(|s| !imports || s.kind == SymbolKind::Undefined)
+                .filter(|s| filter.as_ref().is_none_or(|f| s.name.contains(f.as_str())))
+                .collect();
+            if t.json {
+                return print_json(&syms);
+            }
+            for s in syms {
+                let lib = s
+                    .lib_ordinal
+                    .and_then(|o| img.library_name(o))
+                    .map(|l| format!("  ({l})"))
+                    .unwrap_or_default();
+                outln!(
+                    "{:#018x}  {:<9}  {}{lib}",
+                    s.address,
+                    format!("{:?}", s.kind).to_lowercase(),
+                    s.name
+                );
+            }
+            Ok(())
+        }),
+        Cmd::Functions { t, filter } => with_analysis(&t, |img, a| {
+            analysis::functions(img, a, filter.as_deref(), t.json)
+        }),
+        Cmd::Disasm {
+            t,
+            what,
+            count,
+            all,
+        } => with_analysis(&t, |img, a| match (all, what) {
+            (true, _) => analysis::disasm_all(img, a, t.json),
+            (false, Some(w)) => analysis::disasm(img, a, &w, count, t.json),
+            (false, None) => Err("indica una dirección/nombre o --all".into()),
+        }),
+        Cmd::Strings {
+            t,
+            filter,
+            category,
+            all,
+        } => with_analysis(&t, |img, a| {
+            analysis::strings(img, a, filter.as_deref(), category.as_deref(), all, t.json)
+        }),
+        Cmd::Xrefs { t, what } => {
+            with_analysis(&t, |img, a| analysis::xrefs(img, a, &what, t.json))
+        }
+        Cmd::Export {
+            t,
+            prefix,
+            class,
+            contains,
+            range,
+            functions,
+            all,
+            depth,
+            format,
+            output,
+            no_disasm,
+        } => {
+            let selection = analysis::selection(prefix, class, contains, range, functions, all)?;
+            let fmt = reva_export::Format::parse(&format)
+                .ok_or_else(|| format!("formato desconocido: {format} (md, txt, json, html)"))?;
+            let file_name = t
+                .file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            with_image(&t, |_, img| {
+                let objc = parse_objc(img);
+                let a = reva_analysis::analyze(img, &objc);
+                analysis::export(
+                    img, &objc, &a, &file_name, selection, depth, fmt, output, !no_disasm,
+                )
+            })
+        }
+        Cmd::Script {
+            file,
+            script,
+            args,
+            arch,
+        } => python::script(&file, arch.as_deref(), &script, &args),
+        Cmd::Mcp { file, arch } => mcp::serve(file.as_deref(), arch.as_deref()),
+        Cmd::Emu {
+            file,
+            target,
+            args,
+            call,
+            steps,
+            arch,
+        } => emu_cmd(&file, arch.as_deref(), &target, &args, call, steps),
+        Cmd::Diff {
+            a,
+            b,
+            format,
+            output,
+            func,
+            arch,
+        } => diff_cmd(
+            &a,
+            &b,
+            arch.as_deref(),
+            format.as_deref(),
+            output,
+            func.as_deref(),
+        ),
+        Cmd::Python { file, code, arch } => python::repl(&file, arch.as_deref(), code.as_deref()),
+        Cmd::Audit { t, format, output } => {
+            let file_name = t
+                .file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            with_image(&t, |_, img| {
+                let objc = parse_objc(img);
+                let a = reva_analysis::analyze(img, &objc);
+                analysis::audit(img, &objc, &a, &file_name, format.as_deref(), output)
+            })
+        }
+        Cmd::Stubs { t } => with_analysis(&t, |_, a| {
+            if t.json {
+                return print_json(&a.stubs);
+            }
+            for s in &a.stubs {
+                outln!(
+                    "{:#x}  {:<14} {}",
+                    s.address,
+                    format!("{:?}", s.kind).to_lowercase(),
+                    s.name
+                );
+            }
+            Ok(())
+        }),
+        Cmd::Dylibs { t } => with_image(&t, |_, img| {
+            if t.json {
+                return print_json(&img.dylibs);
+            }
+            for (i, d) in img.dylibs.iter().enumerate() {
+                outln!(
+                    "{:>3}  {:<8} {}  (current {}, compat {})",
+                    i + 1,
+                    format!("{:?}", d.kind).to_lowercase(),
+                    d.name,
+                    d.current_version,
+                    d.compatibility_version
+                );
+            }
+            Ok(())
+        }),
+    }
+}
+
+// ----------------------------------------------------------------------
+// info
+// ----------------------------------------------------------------------
+
+fn container_line(file: &MachFile, img: &MachO) -> String {
+    match &file.container {
+        Container::Thin => format!("{}  (thin)", img.arch()),
+        Container::Fat { slices } => {
+            let all: Vec<String> = slices.iter().map(|s| s.arch.to_string()).collect();
+            format!(
+                "{}  (fat, {} slices: {})",
+                img.arch(),
+                slices.len(),
+                all.join(", ")
+            )
+        }
+    }
+}
+
+fn print_info(file: &MachFile, img: &MachO, objc: &ObjcMetadata, types: bool) {
+    let h = &img.header;
+    outln!("Architecture: {}", container_line(file, img));
+    if img.format == reva_macho::Format::MachO {
+        outln!(
+            "File type:    {}   flags: {}",
+            h.filetype.name(),
+            h.flag_names().join(" ")
+        );
+    } else {
+        outln!("File type:    {}", img.kind_label);
+    }
+    if let Some(id) = &img.id_dylib {
+        outln!("Install name: {}  ({})", id.name, id.current_version);
+    }
+    if let Some(u) = &img.uuid {
+        outln!("UUID:         {u}");
+    }
+    if let Some(b) = &img.build {
+        let tools: Vec<String> = b.tools.iter().map(|(n, v)| format!("{n} {v}")).collect();
+        outln!(
+            "Platform:     {} {} (SDK {}){}",
+            b.platform,
+            b.minos,
+            b.sdk,
+            if tools.is_empty() {
+                String::new()
+            } else {
+                format!("  [{}]", tools.join(", "))
+            }
+        );
+    } else if let Some((p, v)) = &img.min_version {
+        outln!("Platform:     {p} {v}");
+    }
+    if let Some(e) = img.entry {
+        outln!("Entry point:  {e:#x}");
+    }
+    match img.encryption {
+        Some(e) if e.cryptid != 0 => outln!(
+            "Encryption:   CIFRADO (cryptid={}, off {:#x}, size {:#x})",
+            e.cryptid,
+            e.cryptoff,
+            e.cryptsize
+        ),
+        Some(_) => outln!("Encryption:   no (cryptid=0)"),
+        None => {}
+    }
+    outln!("Fixups:       {}", fixup_summary(img));
+    outln!(
+        "Sections:     {}  (en {} segmentos)",
+        img.section_count(),
+        img.segments.len()
+    );
+    outln!(
+        "Symbols:      {}  ({} exports, {} imports, {} function starts)",
+        img.symbols.len(),
+        img.exports.len(),
+        img.symbols
+            .iter()
+            .filter(|s| s.kind == SymbolKind::Undefined)
+            .count(),
+        img.function_starts.len()
+    );
+    if !img.dylibs.is_empty() {
+        outln!("Dylibs:       {}", img.dylibs.len());
+        for d in &img.dylibs {
+            outln!("    {}", d.name);
+        }
+    }
+    if let Some(ii) = &objc.image_info {
+        if ii.swift_version != 0 {
+            outln!("Swift:        ABI version {}", ii.swift_version);
+        }
+    }
+    outln!();
+    print_classes(objc, types);
+    print_diagnostics(img, objc);
+}
+
+fn fixup_summary(img: &MachO) -> String {
+    match &img.chained {
+        Some(ch) => {
+            let mut fmts: Vec<&str> = ch.segments.iter().map(|s| s.pointer_format_name).collect();
+            fmts.dedup();
+            format!(
+                "chained ({}): {} rebases, {} binds, {} imports",
+                fmts.join(", "),
+                ch.rebase_count(),
+                ch.bind_count(),
+                ch.imports.len()
+            )
+        }
+        None if img.format != reva_macho::Format::MachO => format!(
+            "relocaciones: {} imports, {} punteros internos",
+            img.binds.len(),
+            img.relocs.len()
+        ),
+        None if !img.binds.is_empty() => format!("dyld_info opcodes: {} binds", img.binds.len()),
+        None => "ninguno".into(),
+    }
+}
+
+fn print_classes(objc: &ObjcMetadata, types: bool) {
+    outln!(
+        "Classes: {}   Categories: {}   Protocols: {}   Methods: {}",
+        objc.classes.len(),
+        objc.categories.len(),
+        objc.protocols.len(),
+        objc.total_methods()
+    );
+    for c in &objc.classes {
+        let sup = c
+            .superclass
+            .as_deref()
+            .map(|s| {
+                format!(
+                    " : {s}{}",
+                    if c.superclass_external { " (ext)" } else { "" }
+                )
+            })
+            .unwrap_or_default();
+        let mut tags = Vec::new();
+        if c.is_swift {
+            tags.push("swift");
+        }
+        if c.non_lazy {
+            tags.push("+load");
+        }
+        if c.uses_relative_methods {
+            tags.push("relative-methods");
+        }
+        if c.has_cxx_structors {
+            tags.push("c++");
+        }
+        let tags = if tags.is_empty() {
+            String::new()
+        } else {
+            format!("  [{}]", tags.join(", "))
+        };
+        outln!("  {}{sup} ({} methods){tags}", c.name, c.method_count());
+        if !c.protocols.is_empty() {
+            outln!("    <{}>", c.protocols.join(", "));
+        }
+        let width = c
+            .all_methods()
+            .map(|(_, m)| m.name.len())
+            .max()
+            .unwrap_or(0)
+            .max(20);
+        for (k, m) in c.all_methods() {
+            print_method(k, m, width, types);
+        }
+        for iv in &c.ivars {
+            outln!(
+                "    ivar {:<width$} {:<14} off={}",
+                iv.name,
+                iv.type_encoding,
+                iv.offset
+                    .map(|o| format!("{o:#x}"))
+                    .unwrap_or_else(|| "?".into())
+            );
+        }
+        for p in &c.properties {
+            outln!("    @property {:<width$} {}", p.name, p.attributes);
+        }
+    }
+    for cat in &objc.categories {
+        let ext = if cat.class_external { " (ext)" } else { "" };
+        outln!(
+            "  {}({}){ext}  [category, {} methods]",
+            cat.class_name,
+            cat.name,
+            cat.instance_methods.len() + cat.class_methods.len()
+        );
+        let width = cat
+            .all_methods()
+            .map(|(_, m)| m.name.len())
+            .max()
+            .unwrap_or(0)
+            .max(20);
+        for (k, m) in cat.all_methods() {
+            print_method(k, m, width, types);
+        }
+        if !cat.overrides.is_empty() {
+            outln!(
+                "    ⚠ sobrescribe métodos de la clase: {}",
+                cat.overrides.join(", ")
+            );
+        }
+    }
+    for p in &objc.protocols {
+        let req = p.methods.iter().filter(|m| m.required).count();
+        outln!(
+            "  @protocol {} ({} required, {} optional)",
+            p.name,
+            req,
+            p.methods.len() - req
+        );
+    }
+}
+
+fn print_method(kind: char, m: &reva_macho::objc::ObjcMethod, width: usize, types: bool) {
+    let imp = match (m.imp, &m.imp_import) {
+        (Some(a), _) => format!("@ {a:#X}"),
+        (None, Some(i)) => format!("@ {i}"),
+        _ => "@ <sin IMP>".into(),
+    };
+    if types {
+        outln!("    {kind} {:<width$} {imp:<14} {}", m.name, m.types);
+    } else {
+        outln!("    {kind} {:<width$} {imp}", m.name);
+    }
+}
+
+fn print_diagnostics(img: &MachO, objc: &ObjcMetadata) {
+    let all: Vec<_> = img
+        .diag
+        .items
+        .iter()
+        .chain(objc.diag.items.iter())
+        .collect();
+    if all.is_empty() {
+        return;
+    }
+    outln!("\nDiagnósticos ({}):", all.len());
+    for d in all.iter().take(40) {
+        outln!("  {d}");
+    }
+    if all.len() > 40 {
+        outln!("  … {} más (usa --json)", all.len() - 40);
+    }
+}
+
+// ----------------------------------------------------------------------
+// sections / tree / fixups
+// ----------------------------------------------------------------------
+
+fn print_sections(img: &MachO) {
+    for s in &img.segments {
+        outln!(
+            "{:<16} vm {:#012x}-{:#012x}  file {:#010x}+{:#x}  {}/{}",
+            s.segname,
+            s.vmaddr,
+            s.vmaddr.saturating_add(s.vmsize),
+            s.fileoff,
+            s.filesize,
+            Segment::prot_string(s.initprot),
+            Segment::prot_string(s.maxprot)
+        );
+        for x in &s.sections {
+            outln!(
+                "    {:<18} {:#012x}  size {:#8x}  off {:#8x}  align 2^{:<2} {}",
+                x.sectname,
+                x.addr,
+                x.size,
+                x.offset,
+                x.align,
+                x.kind_name()
+            );
+        }
+    }
+}
+
+fn print_tree(objc: &ObjcMetadata) {
+    let mut children: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut roots = Vec::new();
+    let local: std::collections::HashSet<&str> =
+        objc.classes.iter().map(|c| c.name.as_str()).collect();
+    for c in &objc.classes {
+        match &c.superclass {
+            Some(s) => {
+                children.entry(s.clone()).or_default().push(c.name.clone());
+                if !local.contains(s.as_str()) && !roots.contains(s) {
+                    roots.push(s.clone());
+                }
+            }
+            None => roots.push(c.name.clone()),
+        }
+    }
+    fn rec(
+        n: &str,
+        depth: usize,
+        ch: &BTreeMap<String, Vec<String>>,
+        local: &std::collections::HashSet<&str>,
+        guard: &mut Vec<String>,
+    ) {
+        if guard.iter().any(|g| g == n) || depth > 64 {
+            return;
+        }
+        let ext = if local.contains(n) { "" } else { "  (externa)" };
+        outln!("{}{n}{ext}", "  ".repeat(depth));
+        guard.push(n.to_string());
+        if let Some(k) = ch.get(n) {
+            for c in k {
+                rec(c, depth + 1, ch, local, guard);
+            }
+        }
+        guard.pop();
+    }
+    for r in roots {
+        rec(&r, 0, &children, &local, &mut Vec::new());
+    }
+}
+
+#[derive(Serialize)]
+struct FixupRow {
+    location: String,
+    section: String,
+    raw: String,
+    kind: &'static str,
+    target: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pac: Option<String>,
+}
+
+fn print_fixups(img: &MachO, limit: usize, json: bool) -> R<()> {
+    let mut rows = Vec::new();
+    if let Some(ch) = &img.chained {
+        for f in &ch.fixups {
+            let section = img
+                .section_containing(f.location)
+                .map(|s| s.full_name())
+                .unwrap_or_default();
+            let (kind, target, pac) = match f.kind {
+                FixupKind::Rebase { target, pac } => {
+                    let name = img
+                        .symbol_name_at(target & 0x00ff_ffff_ffff_ffff)
+                        .map(|n| format!("  {n}"))
+                        .unwrap_or_default();
+                    ("rebase", format!("{target:#x}{name}"), pac)
+                }
+                FixupKind::Bind { pac, .. } => {
+                    let t = match img.ptr(f.location) {
+                        Ptr::Import {
+                            name,
+                            library,
+                            addend,
+                        } => {
+                            let a = if addend != 0 {
+                                format!(" + {addend:#x}")
+                            } else {
+                                String::new()
+                            };
+                            format!("{name}{a}  ({})", library.unwrap_or_default())
+                        }
+                        other => format!("{other:?}"),
+                    };
+                    ("bind", t, pac)
+                }
+            };
+            rows.push(FixupRow {
+                location: format!("{:#x}", f.location),
+                section,
+                raw: format!("{:#018x}", f.raw),
+                kind,
+                target,
+                pac: pac.map(|p| {
+                    format!(
+                        "{:?} div={:#06x}{}",
+                        p.key,
+                        p.diversity,
+                        if p.addr_div { " addr" } else { "" }
+                    )
+                }),
+            });
+        }
+    } else {
+        for b in &img.binds {
+            rows.push(FixupRow {
+                location: format!("{:#x}", b.location),
+                section: img
+                    .section_containing(b.location)
+                    .map(|s| s.full_name())
+                    .unwrap_or_default(),
+                raw: String::new(),
+                kind: "bind",
+                target: format!(
+                    "{}  ({})",
+                    b.symbol,
+                    img.library_name(b.lib_ordinal).unwrap_or_default()
+                ),
+                pac: None,
+            });
+        }
+    }
+    if json {
+        return print_json(&rows);
+    }
+    outln!("{}  — {} entradas", fixup_summary(img), rows.len());
+    if let Some(ch) = &img.chained {
+        for s in &ch.segments {
+            outln!(
+                "  {:<14} {}  page_size={:#x} pages={}",
+                s.segment,
+                s.pointer_format_name,
+                s.page_size,
+                s.page_count
+            );
+        }
+    }
+    for r in rows.iter().take(limit) {
+        let pac = r
+            .pac
+            .as_ref()
+            .map(|p| format!("  [PAC {p}]"))
+            .unwrap_or_default();
+        outln!(
+            "{:>12}  {:<34} {:<7} {}{pac}",
+            r.location,
+            r.section,
+            r.kind,
+            r.target
+        );
+    }
+    if rows.len() > limit {
+        outln!("… {} más (--limit N)", rows.len() - limit);
+    }
+    Ok(())
+}
+
+// ----------------------------------------------------------------------
+// JSON de `info`
+// ----------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct InfoJson<'a> {
+    container: &'a Container,
+    arch: String,
+    header: &'a reva_macho::header::MachHeader,
+    uuid: &'a Option<String>,
+    id_dylib: &'a Option<reva_macho::commands::DylibRef>,
+    build: &'a Option<reva_macho::commands::BuildVersion>,
+    encryption: &'a Option<reva_macho::commands::EncryptionInfo>,
+    entry: Option<u64>,
+    fixup_style: reva_macho::FixupStyle,
+    segments: &'a [Segment],
+    dylibs: &'a [reva_macho::commands::DylibRef],
+    objc: &'a ObjcMetadata,
+    diagnostics: Vec<&'a reva_core::Diagnostic>,
+}
+
+impl<'a> InfoJson<'a> {
+    fn build(file: &'a MachFile, img: &'a MachO, objc: &'a ObjcMetadata) -> Self {
+        InfoJson {
+            container: &file.container,
+            arch: img.arch().to_string(),
+            header: &img.header,
+            uuid: &img.uuid,
+            id_dylib: &img.id_dylib,
+            build: &img.build,
+            encryption: &img.encryption,
+            entry: img.entry,
+            fixup_style: img.fixup_style,
+            segments: &img.segments,
+            dylibs: &img.dylibs,
+            objc,
+            diagnostics: img
+                .diag
+                .items
+                .iter()
+                .chain(objc.diag.items.iter())
+                .collect(),
+        }
+    }
+}
+
+fn diff_cmd(
+    a: &std::path::Path,
+    b: &std::path::Path,
+    arch: Option<&str>,
+    format: Option<&str>,
+    output: Option<PathBuf>,
+    func: Option<&str>,
+) -> R<()> {
+    let t0 = std::time::Instant::now();
+    let (sa, sb) = std::thread::scope(|sc| {
+        let h = sc.spawn(|| reva_engine::Session::open(a, arch));
+        let sb = reva_engine::Session::open(b, arch);
+        (
+            h.join().unwrap_or_else(|_| Err("fallo al abrir A".into())),
+            sb,
+        )
+    });
+    let (sa, sb) = (sa?, sb?);
+    let (pa, pb) = (sa.p(), sb.p());
+    let side_a = reva_diff::Side {
+        img: &pa.img,
+        objc: &pa.objc,
+        an: &pa.an,
+        file: sa.file_name.clone(),
+    };
+    let side_b = reva_diff::Side {
+        img: &pb.img,
+        objc: &pb.objc,
+        an: &pb.an,
+        file: sb.file_name.clone(),
+    };
+    if let Some(q) = func {
+        let (qa, qb) = q.split_once(':').unwrap_or((q, q));
+        let find = |s: &reva_engine::Session, q: &str| -> R<u64> {
+            let an = &s.p().an;
+            let v = q
+                .strip_prefix("0x")
+                .and_then(|h| u64::from_str_radix(h, 16).ok())
+                .or_else(|| an.resolve(q));
+            v.ok_or_else(|| format!("no existe: {q}"))
+        };
+        let (va, vb) = (find(&sa, qa)?, find(&sb, qb)?);
+        let sbs = reva_diff::side_by_side(&side_a, va, &side_b, vb)
+            .ok_or("alguna de las direcciones no es una función")?;
+        outln!(
+            "{} ↔ {} · {:.1}% igual",
+            sbs.name_a,
+            sbs.name_b,
+            sbs.similarity * 100.0
+        );
+        for r in &sbs.rows {
+            let mark = match r.status {
+                "same" => ' ',
+                "changed" => '~',
+                "added" => '+',
+                _ => '-',
+            };
+            let l =
+                r.a.as_ref()
+                    .map(|x| format!("{} {}", &x.addr[2..], x.text))
+                    .unwrap_or_default();
+            let rr =
+                r.b.as_ref()
+                    .map(|x| format!("{} {}", &x.addr[2..], x.text))
+                    .unwrap_or_default();
+            outln!("{mark} {:<60.60} │ {}", l, rr);
+        }
+        return Ok(());
+    }
+    let r = reva_diff::diff(&side_a, &side_b);
+    let fmt = format.unwrap_or("txt");
+    let text = reva_diff::render(&r, fmt)?;
+    match output {
+        Some(p) if p.as_os_str() != "-" => {
+            std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+            eprintln!(
+                "diff → {} ({:.0} ms)",
+                p.display(),
+                t0.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+        _ => outln!("{text}"),
+    }
+    Ok(())
+}
+
+fn emu_cmd(
+    file: &std::path::Path,
+    arch: Option<&str>,
+    target: &str,
+    args: &[String],
+    call: bool,
+    steps: u64,
+) -> R<()> {
+    let s = reva_engine::Session::open(file, arch)?;
+    let p = if call {
+        serde_json::json!({ "ea": target, "max_steps": steps })
+    } else {
+        let an = &s.p().an;
+        let ea = target
+            .strip_prefix("0x")
+            .and_then(|h| u64::from_str_radix(h, 16).ok())
+            .or_else(|| an.resolve(target))
+            .ok_or_else(|| format!("no existe: {target}"))?;
+        serde_json::json!({ "ea": ea, "args": args, "max_steps": steps })
+    };
+    let v = reva_engine::rpc::call(&s, if call { "emulate_call" } else { "emulate" }, &p)?;
+    let g = |k: &str| v.get(k).cloned().unwrap_or_default();
+    outln!(
+        "{} · {} instrucciones · {:.1} ms",
+        if g("ok").as_bool() == Some(true) {
+            "OK"
+        } else {
+            "PARADA"
+        },
+        g("steps"),
+        g("ms").as_f64().unwrap_or(0.0)
+    );
+    outln!("fin: {}", g("stop").as_str().unwrap_or(""));
+    outln!(
+        "x0 = {} ({}){}",
+        g("x0").as_str().unwrap_or(""),
+        g("x0_dec"),
+        g("x0_string")
+            .as_str()
+            .map(|s| format!("  → \"{s}\""))
+            .unwrap_or_default()
+    );
+    for a in g("args").as_array().into_iter().flatten() {
+        outln!("  {}", a.as_str().unwrap_or(""));
+    }
+    let strings = g("strings");
+    if let Some(ss) = strings.as_array().filter(|a| !a.is_empty()) {
+        outln!("\nStrings en memoria escrita:");
+        for x in ss {
+            outln!(
+                "  {}  \"{}\"",
+                x.get(0).and_then(|v| v.as_str()).unwrap_or(""),
+                x.get(1).and_then(|v| v.as_str()).unwrap_or("")
+            );
+        }
+    }
+    if let Some(ws) = g("writes").as_array().filter(|a| !a.is_empty()) {
+        outln!("\nMemoria escrita:");
+        for w in ws.iter().take(20) {
+            outln!(
+                "  {} [{}] {} bytes: {}",
+                w["addr"].as_str().unwrap_or(""),
+                w["region"].as_str().unwrap_or(""),
+                w["len"],
+                w["hex"].as_str().unwrap_or("")
+            );
+        }
+    }
+    if let Some(cs) = g("calls").as_array().filter(|a| !a.is_empty()) {
+        outln!("\nLlamadas a imports:");
+        for c in cs.iter().take(30) {
+            outln!(
+                "  {} {}(x0={}, x1={}) → {}{}",
+                c["at"].as_str().unwrap_or(""),
+                c["name"].as_str().unwrap_or(""),
+                c["x0"].as_str().unwrap_or(""),
+                c["x1"].as_str().unwrap_or(""),
+                c["ret"].as_str().unwrap_or(""),
+                if c["emulated"].as_bool() == Some(true) {
+                    ""
+                } else {
+                    "  (no emulada)"
+                }
+            );
+        }
+    }
+    if let Some(t) = g("trace").as_array().filter(|a| !a.is_empty()) {
+        outln!("\nÚltimas instrucciones:");
+        for x in t
+            .iter()
+            .rev()
+            .take(12)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+        {
+            outln!("  {}", x.as_str().unwrap_or(""));
+        }
+    }
+    Ok(())
+}
