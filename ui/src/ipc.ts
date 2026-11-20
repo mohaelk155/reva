@@ -1,5 +1,21 @@
 // Llamadas tipadas al backend (comandos Tauri). Las direcciones son strings hex.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as rawInvoke } from "@tauri-apps/api/core";
+import { currentLang } from "./i18n";
+
+// Cada llamada IPC lleva el idioma de la UI: se sincroniza con el backend
+// (set_lang) antes de la primera llamada y cada vez que cambia, y además va
+// en la cabecera `x-reva-lang`.
+let syncedLang: string | null = null;
+export async function syncLang(force = false): Promise<void> {
+  const l = currentLang();
+  if (!inTauri() || (!force && syncedLang === l)) return;
+  syncedLang = l;
+  await rawInvoke("set_lang", { lang: l });
+}
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  await syncLang();
+  return rawInvoke<T>(cmd, args, { headers: { "x-reva-lang": currentLang() } });
+}
 
 export interface Meta {
   file: string; path: string; arch: string; archs: string[]; fileType: string;

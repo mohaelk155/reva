@@ -2,6 +2,7 @@
 import { MouseEvent as RMouseEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, WheelEvent } from "react";
 import { api, CallGraph, CfgView, CgNode, errText, GBlock, Metrics } from "../ipc";
 import { useStore } from "../store";
+import { useT } from "../i18n";
 
 // ------------------------------------------------------------------ métricas
 
@@ -68,6 +69,7 @@ function Canvas(props: {
   /** Rectángulos para el minimapa. */
   boxes?: { x: number; y: number; w: number; h: number; c?: string }[];
 }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [xf, setXf] = useState<Xf>({ k: 1, x: 0, y: 0 });
@@ -174,14 +176,14 @@ function Canvas(props: {
       </svg>
       <div className="absolute right-3 bottom-3 flex gap-1 items-center" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
         <span className="text-[11px] text-mut mono mr-1">{Math.round(xf.k * 100)}%</span>
-        <button className="btn !px-2" onClick={() => setXf((t) => ({ ...t, k: Math.max(0.05, t.k / 1.25) }))} title="Alejar">
+        <button className="btn !px-2" onClick={() => setXf((t) => ({ ...t, k: Math.max(0.05, t.k / 1.25) }))} title={t("graph.zoomOut")}>
           −
         </button>
-        <button className="btn !px-2" onClick={() => setXf((t) => ({ ...t, k: Math.min(3, t.k * 1.25) }))} title="Acercar">
+        <button className="btn !px-2" onClick={() => setXf((t) => ({ ...t, k: Math.min(3, t.k * 1.25) }))} title={t("graph.zoomIn")}>
           +
         </button>
-        <button className="btn" onClick={fit} title="Ajustar a la ventana">
-          Ajustar
+        <button className="btn" onClick={fit} title={t("graph.fitTitle")}>
+          {t("graph.fit")}
         </button>
         <button
           className="btn"
@@ -228,16 +230,17 @@ function Minimap({ w, h, xf, size, boxes, onJump }: { w: number; h: number; xf: 
 // ------------------------------------------------------------------ pestaña
 
 export function GraphTab() {
+  const t = useT();
   const mode = useStore((s) => s.graphMode);
   const setMode = useStore((s) => s.setGraphMode);
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="graph-tab">
       <div className="flex items-center gap-1 px-3 py-1.5 border-b border-line bg-panel text-[12.5px] shrink-0 whitespace-nowrap overflow-x-auto">
-        <button className={`px-2.5 py-1 rounded ${mode === "cfg" ? "bg-[#1c2740] text-white" : "text-mut hover:text-fg"}`} onClick={() => setMode("cfg")} title="Grafo de flujo de la función (Espacio alterna con el desensamblado)">
-          Flujo (CFG)
+        <button className={`px-2.5 py-1 rounded ${mode === "cfg" ? "bg-[#1c2740] text-white" : "text-mut hover:text-fg"}`} onClick={() => setMode("cfg")} title={t("graph.cfgTitle")}>
+          {t("graph.cfg")}
         </button>
         <button className={`px-2.5 py-1 rounded ${mode === "calls" ? "bg-[#1c2740] text-white" : "text-mut hover:text-fg"}`} onClick={() => setMode("calls")} data-testid="mode-calls">
-          Llamadas
+          {t("graph.calls")}
         </button>
         <div className="w-px h-5 bg-line mx-2" />
         {mode === "cfg" ? <CfgLegend /> : <CallControls />}
@@ -248,10 +251,11 @@ export function GraphTab() {
 }
 
 function CfgLegend() {
+  const t = useT();
   const items: [string, string][] = [
-    ["true", "salto tomado"],
-    ["false", "no tomado"],
-    ["jump", "incondicional"],
+    ["true", t("graph.taken")],
+    ["false", t("graph.notTaken")],
+    ["jump", t("graph.uncond")],
     ["switch", "switch"],
   ];
   return (
@@ -261,7 +265,7 @@ function CfgLegend() {
           <span className="inline-block w-4 h-[2px]" style={{ background: EDGE_COLORS[k] }} /> {t}
         </span>
       ))}
-      <span className="text-[#5d6679]">Espacio ↔ desensamblado · doble clic sigue el salto</span>
+      <span className="text-[#5d6679]">{t("graph.cfgHelp")}</span>
     </div>
   );
 }
@@ -269,6 +273,7 @@ function CfgLegend() {
 // ------------------------------------------------------------------ CFG
 
 function CfgPane() {
+  const t = useT();
   const view = useStore((s) => s.view);
   const rev = useStore((s) => s.rev);
   const selected = useStore((s) => s.selected);
@@ -297,8 +302,8 @@ function CfgPane() {
     return g.blocks.find((b) => a >= BigInt(b.start) && a < BigInt(b.end)) ?? null;
   }, [g, selected]);
 
-  if (!view) return <div className="flex-1 grid place-items-center text-mut">Selecciona una función</div>;
-  if (!g || g.start !== view.start) return <div className="flex-1 grid place-items-center text-mut">Calculando grafo…</div>;
+  if (!view) return <div className="flex-1 grid place-items-center text-mut">{t("common.selectFunction")}</div>;
+  if (!g || g.start !== view.start) return <div className="flex-1 grid place-items-center text-mut">{t("graph.computing")}</div>;
   const entry = g.blocks.find((b) => b.entry);
   const lh = m.lineH;
   const cw = m.charW;
@@ -307,7 +312,7 @@ function CfgPane() {
       <div className="px-3 py-1 text-[11.5px] text-mut border-b border-line shrink-0 flex gap-3">
         <span className="mono text-fg">{g.name}</span>
         <span>
-          {g.blocks.length} bloques · {g.edges.length} aristas · {g.edges.filter((e) => e.back).length} bucles · layout {g.ms.toFixed(0)} ms
+          {t("graph.cfgStats", { b: g.blocks.length, e: g.edges.length, l: g.edges.filter((e) => e.back).length, ms: g.ms.toFixed(0) })}
         </span>
       </div>
       <Canvas width={g.width} height={g.height} fitKey={g.start + g.blocks.length} focus={entry ? { x: entry.x + entry.w / 2, y: entry.y } : null} reveal={selBlock && { x: selBlock.x, y: selBlock.y, w: selBlock.w, h: selBlock.h }}
@@ -402,6 +407,7 @@ function CfgPane() {
 // ------------------------------------------------------------------ llamadas
 
 function CallControls() {
+  const t = useT();
   const cg = useStore((s) => s.cg);
   const setCg = useStore((s) => s.setCg);
   const view = useStore((s) => s.view);
@@ -432,19 +438,19 @@ function CallControls() {
           setCg({ center: center || null, class: null });
         }}
       >
-        <span className="text-mut">Centro</span>
-        <input className="input !py-0.5 w-[180px] mono text-[11.5px]" value={center} placeholder={view?.name ?? "función o 0x…"} onChange={(e) => setCenter(e.target.value)} data-testid="cg-center" />
+        <span className="text-mut">{t("graph.center")}</span>
+        <input className="input !py-0.5 w-[180px] mono text-[11.5px]" value={center} placeholder={view?.name ?? t("graph.centerPh")} onChange={(e) => setCenter(e.target.value)} data-testid="cg-center" />
       </form>
-      <button className="btn" onClick={() => setCg({ center: view?.start ?? null, class: null, path_to: null })} title="Centrar en la función abierta en el desensamblado">
-        Actual
+      <button className="btn" onClick={() => setCg({ center: view?.start ?? null, class: null, path_to: null })} title={t("graph.currentTitle")}>
+        {t("graph.current")}
       </button>
-      {depth(cg.up, (n) => setCg({ up: n }), "Niveles de llamantes (hacia arriba)", "↑")}
-      {depth(cg.down, (n) => setCg({ down: n }), "Niveles de llamadas (hacia abajo)", "↓")}
+      {depth(cg.up, (n) => setCg({ up: n }), t("graph.upLevels"), "↑")}
+      {depth(cg.down, (n) => setCg({ down: n }), t("graph.downLevels"), "↓")}
       <label className="flex items-center gap-1 text-mut">
         <input type="checkbox" checked={cg.imports} onChange={(e) => setCg({ imports: e.target.checked })} /> imports
       </label>
-      <select className="input !py-0.5 !px-1 max-w-[170px]" value={cg.class ?? ""} onChange={(e) => setCg({ class: e.target.value || null, path_to: null })} title="Grafo de una clase ObjC (módulo)" data-testid="cg-class">
-        <option value="">Clase…</option>
+      <select className="input !py-0.5 !px-1 max-w-[170px]" value={cg.class ?? ""} onChange={(e) => setCg({ class: e.target.value || null, path_to: null })} title={t("graph.classTitle")} data-testid="cg-class">
+        <option value="">{t("graph.classOpt")}</option>
         {classes.map((c) => (
           <option key={c} value={c}>
             {c}
@@ -458,15 +464,15 @@ function CallControls() {
           setCg({ path_to: to || null, class: null });
         }}
       >
-        <span className="text-mut">Camino a</span>
-        <input className="input !py-0.5 w-[150px] mono text-[11.5px]" value={to} placeholder="destino" onChange={(e) => setTo(e.target.value)} data-testid="cg-path" />
+        <span className="text-mut">{t("graph.pathTo")}</span>
+        <input className="input !py-0.5 w-[150px] mono text-[11.5px]" value={to} placeholder={t("graph.target")} onChange={(e) => setTo(e.target.value)} data-testid="cg-path" />
         {cg.path_to && (
-          <button type="button" className="btn !px-1.5" onClick={() => setCg({ path_to: null })} title="Quitar camino">
+          <button type="button" className="btn !px-1.5" onClick={() => setCg({ path_to: null })} title={t("graph.clearPath")}>
             ✕
           </button>
         )}
       </form>
-      <select className="input !py-0.5 !px-1" value={cg.max} onChange={(e) => setCg({ max: Number(e.target.value) })} title="Máximo de nodos">
+      <select className="input !py-0.5 !px-1" value={cg.max} onChange={(e) => setCg({ max: Number(e.target.value) })} title={t("graph.maxNodes")}>
         {[50, 150, 300, 600].map((n) => (
           <option key={n} value={n}>
             ≤{n}
@@ -478,6 +484,7 @@ function CallControls() {
 }
 
 function CallPane() {
+  const t = useT();
   const cg = useStore((s) => s.cg);
   const setCg = useStore((s) => s.setCg);
   const view = useStore((s) => s.view);
@@ -509,7 +516,7 @@ function CallPane() {
   }, [JSON.stringify(req), rev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <div className="flex-1 grid place-items-center text-[#ff8080] text-[13px] px-8 text-center">{err}</div>;
-  if (!g) return <div className="flex-1 grid place-items-center text-mut">Calculando grafo…</div>;
+  if (!g) return <div className="flex-1 grid place-items-center text-mut">{t("graph.computing")}</div>;
   const focusNode = g.nodes.find((n) => n.role === "center") ?? (g.path.length ? g.nodes.find((n) => n.addr === g.path[0]) : undefined);
   const neighbors = new Set<number>();
   if (hover !== null) for (const e of g.edges) if (e.from === hover || e.to === hover) (neighbors.add(e.from), neighbors.add(e.to));
@@ -526,11 +533,11 @@ function CallPane() {
       <div className="px-3 py-1 text-[11.5px] text-mut border-b border-line shrink-0 flex gap-3 items-center whitespace-nowrap overflow-hidden">
         <span className="text-fg truncate">{g.title}</span>
         <span>
-          {g.nodes.length} funciones · {g.edges.length} llamadas · {g.ms.toFixed(0)} ms
+          {t("graph.stats", { n: g.nodes.length, e: g.edges.length, ms: g.ms.toFixed(0) })}
         </span>
-        {g.truncated && <span className="text-warn">recortado: sube el máximo o reduce niveles</span>}
-        {g.path.length > 0 && <span className="text-[#f0c060]">camino más corto: {g.path.length - 1} saltos</span>}
-        <span className="ml-auto text-[#5d6679] truncate">clic: inspeccionar · doble clic: centrar · +N↑/↓ vecinos ocultos</span>
+        {g.truncated && <span className="text-warn">{t("graph.truncated")}</span>}
+        {g.path.length > 0 && <span className="text-[#f0c060]">{t("graph.shortest", { n: g.path.length - 1 })}</span>}
+        <span className="ml-auto text-[#5d6679] truncate">{t("graph.help")}</span>
       </div>
       <div className="flex-1 flex min-h-0 relative">
         <Canvas width={g.width} height={g.height} fitKey={g.title + g.nodes.length + g.edges.length} focus={focusNode ? { x: focusNode.x + focusNode.w / 2, y: focusNode.y } : null} onBackground={() => setPick(null)}
@@ -600,25 +607,25 @@ function CallPane() {
           <div className="absolute left-3 top-3 rounded-lg border border-line bg-panel/95 px-3 py-2 text-[12px] shadow-lg max-w-[360px]" onMouseDown={(e) => e.stopPropagation()}>
             <div className="mono text-fg break-all">{pick.label}</div>
             <div className="text-mut mono text-[11px]">
-              {pick.addr} · {pick.callers} llamantes · {pick.callees} llamadas
+              {pick.addr} · {t("graph.pickStats", { c: pick.callers, e: pick.callees })}
             </div>
             <div className="flex gap-1.5 mt-2 flex-wrap">
               <button className="btn" onClick={() => void goTo(pick.addr)}>
-                Desensamblado
+                {t("graph.disasm")}
               </button>
               {pick.kind === "func" && (
                 <>
                   <button className="btn" onClick={() => setCg({ center: pick.addr, class: null, path_to: null })}>
-                    Centrar
+                    {t("graph.centerBtn")}
                   </button>
                   <button
                     className="btn"
                     onClick={() => void goTo(pick.addr).then(() => useStore.getState().setGraphMode("cfg"))}
                   >
-                    Ver CFG
+                    {t("graph.viewCfg")}
                   </button>
-                  <button className="btn" onClick={() => setCg({ path_to: pick.addr, class: null, center: cg.center ?? view?.start ?? null })} title="Caminos desde el centro hasta esta función">
-                    Camino hasta aquí
+                  <button className="btn" onClick={() => setCg({ path_to: pick.addr, class: null, center: cg.center ?? view?.start ?? null })} title={t("graph.pathHereTitle")}>
+                    {t("graph.pathHere")}
                   </button>
                 </>
               )}

@@ -41,6 +41,7 @@ const OUT: &[(&str, &str)] = &[
     ("semillas+punteros {}", "seeds+pointers {}"),
     ("funciones+CFG {}", "functions+CFG {}"),
     ("cobertura {}", "coverage {}"),
+    ("xrefs+nombres {}", "xrefs+names {}"),
     ("  hueco {} (+{})", "  gap {} (+{})"),
     ("{} no pertenece a ninguna función (usa --count N)", "{} does not belong to any function (use --count N)"),
     ("; {}-{}  {} bytes · {} instrucciones · {} bloques · origen: {}", "; {}-{}  {} bytes · {} instructions · {} blocks · source: {}"),

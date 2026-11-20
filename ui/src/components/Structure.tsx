@@ -3,17 +3,19 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ClassT, FnRow } from "../ipc";
 import { useStore } from "../store";
+import { useT } from "../i18n";
 
 type Tab = "functions" | "classes" | "segments" | "imports";
 
 export function Structure() {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("classes");
   const meta = useStore((s) => s.meta);
   const tree = useStore((s) => s.tree);
   const tabs: [Tab, string, number | undefined][] = [
-    ["classes", "Clases", tree?.classes.length],
-    ["functions", "Funcs", meta?.functions],
-    ["segments", "Segm.", tree?.segments.length],
+    ["classes", t("structure.classes"), tree?.classes.length],
+    ["functions", t("structure.funcs"), meta?.functions],
+    ["segments", t("structure.segments"), tree?.segments.length],
     ["imports", "Imports", tree?.imports.length],
   ];
   return (
@@ -49,6 +51,7 @@ const CHUNK = 400;
 
 /** Lista de funciones paginada bajo demanda (aguanta cientos de miles). */
 export function FunctionList() {
+  const t = useT();
   const [filter, setFilter] = useState("");
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState<Record<number, FnRow[]>>({});
@@ -85,7 +88,7 @@ export function FunctionList() {
 
   return (
     <>
-      <Filter value={filter} onChange={setFilter} placeholder="Filtrar funciones…" />
+      <Filter value={filter} onChange={setFilter} placeholder={t("structure.filterFunctions")} />
       <div ref={parent} className="flex-1 overflow-auto">
         <div style={{ height: v.getTotalSize(), position: "relative" }}>
           {items.map((it) => {
@@ -97,7 +100,7 @@ export function FunctionList() {
                 style={{ position: "absolute", top: 0, left: 0, right: 0, height: 22, transform: `translateY(${it.start}px)` }}
                 className={`px-3 flex items-center gap-2 mono text-[12px] cursor-pointer ${active ? "bg-[#24324d]" : "hover:bg-panel2"}`}
                 onClick={() => row && void goTo(row.start)}
-                title={row ? `${row.name}\n${row.start} · ${row.size} B · ${row.callers} llamantes${row.flags.length ? " · " + row.flags.join(", ") : ""}` : ""}
+                title={row ? `${row.name}\n${row.start} · ${row.size} B · ${t("structure.callersTip", { n: row.callers })}${row.flags.length ? " · " + row.flags.join(", ") : ""}` : ""}
               >
                 <span className={`truncate ${row?.flags.includes("noreturn") ? "text-warn" : ""}`}>{row?.name ?? "…"}</span>
               </div>
@@ -110,6 +113,7 @@ export function FunctionList() {
 }
 
 function ClassTree() {
+  const t = useT();
   const tree = useStore((s) => s.tree);
   const view = useStore((s) => s.view);
   const goTo = useStore((s) => s.goTo);
@@ -121,10 +125,10 @@ function ClassTree() {
     return (tree?.classes ?? []).filter((c) => !q || c.name.toLowerCase().includes(q) || c.methods.some((m) => m.name.toLowerCase().includes(q)));
   }, [tree, filter]);
   if (!tree) return null;
-  if (tree.classes.length === 0) return <div className="p-4 text-mut text-xs">Sin metadatos Objective-C</div>;
+  if (tree.classes.length === 0) return <div className="p-4 text-mut text-xs">{t("common.noClasses")}</div>;
   return (
     <>
-      <Filter value={filter} onChange={setFilter} placeholder="Filtrar clases o selectores…" />
+      <Filter value={filter} onChange={setFilter} placeholder={t("structure.filterClasses")} />
       <div className="flex-1 overflow-auto pb-4 text-[12.5px]">
         {classes.map((c: ClassT) => {
           const isOpen = open[c.address] ?? (filter.length > 0 || classes.length <= 3);
@@ -189,13 +193,14 @@ function Segments() {
 }
 
 function Imports() {
+  const t = useT();
   const tree = useStore((s) => s.tree);
   const select = useStore((s) => s.select);
   const [filter, setFilter] = useState("");
   const list = (tree?.imports ?? []).filter(([n]) => n.toLowerCase().includes(filter.toLowerCase()));
   return (
     <>
-      <Filter value={filter} onChange={setFilter} placeholder="Filtrar imports…" />
+      <Filter value={filter} onChange={setFilter} placeholder={t("structure.filterImports")} />
       <div className="flex-1 overflow-auto text-[12px] mono">
         {list.map(([name, addr]) => (
           <div key={addr} className="px-3 py-[2px] cursor-pointer hover:bg-panel2 truncate" onClick={() => void select(addr)} title={`${name} @ ${addr}`}>

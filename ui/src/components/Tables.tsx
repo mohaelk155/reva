@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, FnRow, StrRow, SwiftInfo } from "../ipc";
 import { useStore } from "../store";
+import { useT } from "../i18n";
 
 function useDebounced<T>(v: T, ms = 150) {
   const [d, setD] = useState(v);
@@ -45,6 +46,7 @@ function VTable<T>({ rows, height = 22, header, render, onClick, onDouble }: {
 }
 
 export function StringsTab() {
+  const t = useT();
   const tree = useStore((s) => s.tree);
   const select = useStore((s) => s.select);
   const goTo = useStore((s) => s.goTo);
@@ -55,11 +57,11 @@ export function StringsTab() {
   useEffect(() => {
     void api.strings(q, cat, 0, 50_000).then(setData);
   }, [q, cat]);
-  const cats = [["all", "Todas"], ...(tree?.stringCategories.map(([c, n]) => [c, `${c} (${n})`]) ?? [])];
+  const cats = [["all", t("tables.all")], ...(tree?.stringCategories.map(([c, n]) => [c, `${c} (${n})`]) ?? [])];
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="strings-tab">
       <div className="flex gap-2 p-2 border-b border-line shrink-0 items-center">
-        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Buscar en strings…" className="input flex-1" />
+        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("tables.searchStrings")} className="input flex-1" />
         <select value={cat} onChange={(e) => setCat(e.target.value)} className="input">
           {cats.map(([v, l]) => (
             <option key={v} value={v}>
@@ -73,11 +75,11 @@ export function StringsTab() {
         rows={data.items}
         header={
           <>
-            <span className="w-[120px]">Dirección</span>
-            <span className="w-[90px]">Categoría</span>
-            <span className="flex-1">Valor</span>
+            <span className="w-[120px]">{t("tables.address")}</span>
+            <span className="w-[90px]">{t("tables.category")}</span>
+            <span className="flex-1">{t("tables.value")}</span>
             <span className="w-[60px] text-right">Xrefs</span>
-            <span className="w-[280px] pl-4">Primer uso</span>
+            <span className="w-[280px] pl-4">{t("tables.firstUse")}</span>
           </>
         }
         render={(r) => (
@@ -107,6 +109,7 @@ function catColor(c: string) {
 }
 
 export function FunctionsTab() {
+  const t = useT();
   const goTo = useStore((s) => s.goTo);
   const rev = useStore((s) => s.rev);
   const [filter, setFilter] = useState("");
@@ -122,18 +125,18 @@ export function FunctionsTab() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex gap-2 p-2 border-b border-line shrink-0 items-center">
-        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar funciones…" className="input flex-1" />
-        <span className="text-mut text-xs">{total} funciones{total > rows.length ? ` (mostrando ${rows.length})` : ""}</span>
+        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("tables.filterFunctions")} className="input flex-1" />
+        <span className="text-mut text-xs">{t("tables.functionsCount", { n: total })}{total > rows.length ? ` (${t("tables.showing", { n: rows.length })})` : ""}</span>
       </div>
       <VTable
         rows={rows}
         header={
           <>
-            <span className="w-[130px]">Inicio</span>
-            <span className="w-[80px] text-right pr-4">Tamaño</span>
-            <span className="w-[80px] text-right pr-4">Llamantes</span>
-            <span className="w-[110px]">Origen</span>
-            <span className="flex-1">Nombre</span>
+            <span className="w-[130px]">{t("tables.start")}</span>
+            <span className="w-[80px] text-right pr-4">{t("tables.size")}</span>
+            <span className="w-[80px] text-right pr-4">{t("tables.callers")}</span>
+            <span className="w-[110px]">{t("tables.source")}</span>
+            <span className="flex-1">{t("tables.name")}</span>
           </>
         }
         render={(r) => (
@@ -160,6 +163,7 @@ export function FunctionsTab() {
 }
 
 export function ClassesTab() {
+  const t = useT();
   const tree = useStore((s) => s.tree);
   const goTo = useStore((s) => s.goTo);
   const rev = useStore((s) => s.rev);
@@ -197,18 +201,18 @@ export function ClassesTab() {
         <input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder={mode === "objc" ? "Filtrar -[Clase selector]…" : "Filtrar tipos, campos, métodos…"}
+          placeholder={mode === "objc" ? t("tables.filterMethods") : t("tables.filterTypes")}
           className="input flex-1"
         />
-        <span className="text-mut text-xs">{mode === "objc" ? `${rows.length} métodos` : `${swiftTypes.length} tipos`}</span>
+        <span className="text-mut text-xs">{mode === "objc" ? t("tables.methods", { n: rows.length }) : t("tables.types", { n: swiftTypes.length })}</span>
       </div>
       {mode === "objc" ? (
         <VTable
           rows={rows}
           header={
             <>
-              <span className="w-[260px]">Clase</span>
-              <span className="flex-1">Método</span>
+              <span className="w-[260px]">{t("tables.class")}</span>
+              <span className="flex-1">{t("tables.method")}</span>
               <span className="w-[140px]">IMP</span>
             </>
           }
@@ -226,7 +230,7 @@ export function ClassesTab() {
         />
       ) : (
         <div className="flex-1 overflow-auto p-3 space-y-3">
-          {nSwift === 0 && <div className="text-mut text-sm">Este binario no tiene metadatos Swift (__swift5_types).</div>}
+          {nSwift === 0 && <div className="text-mut text-sm">{t("tables.noSwift")}</div>}
           {swiftTypes.map((t) => (
             <div key={t.address} className="border border-line rounded p-2 bg-panel/40">
               <div className="flex items-center gap-2 text-xs mb-1">
@@ -270,25 +274,26 @@ export function ClassesTab() {
 }
 
 export function InfoTab() {
+  const t = useT();
   const m = useStore((s) => s.meta);
   if (!m) return null;
   const rows: [string, string | number | undefined][] = [
-    ["Fichero", m.path],
-    ["Arquitectura", `${m.arch}${m.archs.length > 1 ? `  (fat: ${m.archs.join(", ")})` : ""}`],
-    ["Tipo", m.fileType],
-    ["Plataforma", m.platform],
+    [t("info.file"), m.path],
+    [t("info.arch"), `${m.arch}${m.archs.length > 1 ? `  (fat: ${m.archs.join(", ")})` : ""}`],
+    [t("info.type"), m.fileType],
+    [t("info.platform"), m.platform],
     ["Install name", m.installName],
     ["UUID", m.uuid],
     ["Entry point", m.entry],
-    ["Cifrado", m.encrypted ? "SÍ (FairPlay): descifra antes de analizar" : "no"],
+    [t("info.encryption"), m.encrypted ? t("info.encrypted") : "no"],
     ["Fixups", m.fixups],
-    ["Funciones", m.functions],
-    ["Clases / métodos", `${m.classes} / ${m.methods}`],
+    [t("info.functions"), m.functions],
+    [t("info.classesMethods"), `${m.classes} / ${m.methods}`],
     ["Strings", m.strings],
     ["Imports (stubs)", m.stubs],
-    ["objc_msgSend", `${m.msgsends} (${m.msgsendsResolved} resueltos a IMP)`],
-    ["Cobertura", `${m.coverage.toFixed(1)}% · ${m.holes} huecos`],
-    ["Tiempo de carga", `${m.loadMs.toFixed(0)} ms`],
+    ["objc_msgSend", t("info.msgsend", { n: m.msgsends, r: m.msgsendsResolved })],
+    [t("info.coverage"), t("info.holes", { p: m.coverage.toFixed(1), n: m.holes })],
+    [t("info.loadTime"), `${m.loadMs.toFixed(0)} ms`],
   ];
   return (
     <div className="flex-1 overflow-auto p-5 text-[13px]">
@@ -302,7 +307,7 @@ export function InfoTab() {
           ))}
         </tbody>
       </table>
-      <h3 className="mt-6 mb-2 text-mut uppercase text-[11px] tracking-wider">Tiempos de análisis</h3>
+      <h3 className="mt-6 mb-2 text-mut uppercase text-[11px] tracking-wider">{t("info.timings")}</h3>
       <div className="flex gap-2 flex-wrap">
         {m.timings.map(([n, t]) => (
           <span key={n} className="px-2 py-1 rounded bg-panel2 mono text-[12px]">
@@ -310,8 +315,8 @@ export function InfoTab() {
           </span>
         ))}
       </div>
-      <h3 className="mt-6 mb-2 text-mut uppercase text-[11px] tracking-wider">Diagnósticos ({m.diagnostics.length})</h3>
-      {m.diagnostics.length === 0 ? <div className="text-cm">Sin incidencias</div> : m.diagnostics.map((d, i) => <div key={i} className="mono text-[12px] text-warn">{d}</div>)}
+      <h3 className="mt-6 mb-2 text-mut uppercase text-[11px] tracking-wider">{t("info.diagnostics", { n: m.diagnostics.length })}</h3>
+      {m.diagnostics.length === 0 ? <div className="text-cm">{t("info.noIssues")}</div> : m.diagnostics.map((d, i) => <div key={i} className="mono text-[12px] text-warn">{d}</div>)}
     </div>
   );
 }

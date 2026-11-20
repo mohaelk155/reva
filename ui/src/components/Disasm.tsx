@@ -3,12 +3,14 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef } from "react";
 import { Line } from "../ipc";
 import { useStore } from "../store";
+import { useT } from "../i18n";
 
 type Row = { kind: "label"; text: string; addr: string } | { kind: "insn"; line: Line } | { kind: "gap" };
 
 const ROW = 20;
 
 export function Disasm() {
+  const t = useT();
   const view = useStore((s) => s.view);
   const selected = useStore((s) => s.selected);
   const goTo = useStore((s) => s.goTo);
@@ -38,7 +40,7 @@ export function Disasm() {
   }, [selected, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view) {
-    return <div className="flex-1 grid place-items-center text-mut">Selecciona una función</div>;
+    return <div className="flex-1 grid place-items-center text-mut">{t("common.selectFunction")}</div>;
   }
 
   return (
@@ -50,7 +52,7 @@ export function Disasm() {
             const r = rows[vi.index];
             const style = { position: "absolute" as const, top: 0, left: 0, right: 0, height: ROW, transform: `translateY(${vi.start}px)` };
             if (r.kind === "gap") {
-              return <div key={vi.key} style={style} className="pl-24 text-[#4d5566]">; ··· hueco ···</div>;
+              return <div key={vi.key} style={style} className="pl-24 text-[#4d5566]">{t("disasm.gap")}</div>;
             }
             if (r.kind === "label") {
               return (
@@ -110,6 +112,7 @@ function splitTarget(ops: string): [string, string] {
 }
 
 function FnHeader() {
+  const t = useT();
   const view = useStore((s) => s.view)!;
   const goTo = useStore((s) => s.goTo);
   return (
@@ -119,7 +122,7 @@ function FnHeader() {
           {view.name}
         </h2>
         <span className="text-mut text-xs shrink-0">
-          {view.start}–{view.end} · {view.size} B · {view.insns} insn · {view.blocks} bloques · {view.source}
+          {view.start}–{view.end} · {view.size} B · {view.insns} insn · {t("disasm.blocks", { n: view.blocks })} · {view.source}
         </span>
         {view.flags.map((f) => (
           <span key={f} className="text-[11px] px-1.5 rounded bg-panel2 text-warn shrink-0">
@@ -129,9 +132,9 @@ function FnHeader() {
       </div>
       {view.objcMethod && <div className="text-xs text-mut mono">{view.objcMethod}</div>}
       <div className="flex flex-col gap-1 mt-1 text-xs">
-        <Chips label="Llamada desde" items={view.callers.map((c) => ({ key: c.from + c.kind, text: c.desc, sub: c.kind, addr: c.from }))} onClick={goTo} />
+        <Chips label={t("disasm.calledFrom")} items={view.callers.map((c) => ({ key: c.from + c.kind, text: c.desc, sub: c.kind, addr: c.from }))} onClick={goTo} />
         <Chips
-          label="Llama a"
+          label={t("disasm.calls")}
           items={view.callees.map((c) => ({ key: c.address, text: c.name, sub: c.external ? "import" : "", addr: c.address }))}
           onClick={goTo}
         />

@@ -14,8 +14,10 @@ import { Structure } from "./components/Structure";
 import { ClassesTab, FunctionsTab, InfoTab, StringsTab } from "./components/Tables";
 import { api, inTauri, PyOut } from "./ipc";
 import { useStore } from "./store";
+import { useT } from "./i18n";
 
 export default function App() {
+  const t = useT();
   const meta = useStore((s) => s.meta);
   const tab = useStore((s) => s.tab);
   const loading = useStore((s) => s.loading);
@@ -162,7 +164,7 @@ export default function App() {
       <Toasts />
       {(loading || dragging) && (
         <div className="fixed inset-0 bg-black/55 grid place-items-center z-30">
-          <div className="px-6 py-4 rounded-xl bg-panel border border-line text-[14px]">{dragging ? "Suelta el binario para analizarlo" : loading}</div>
+          <div className="px-6 py-4 rounded-xl bg-panel border border-line text-[14px]">{dragging ? t("app.dropToAnalyze") : loading}</div>
         </div>
       )}
     </div>
@@ -170,6 +172,7 @@ export default function App() {
 }
 
 function Welcome() {
+  const t = useT();
   return (
     <div className="flex-1 grid place-items-center">
       <div className="text-center max-w-[560px]">
@@ -177,14 +180,14 @@ function Welcome() {
           <Logo size={84} />
         </div>
         <h1 className="text-2xl font-semibold mb-1">Reva</h1>
-        <p className="text-mut mb-6">Análisis estático de binarios Mach-O: clases Objective-C, desensamblado ARM64 con objc_msgSend resuelto, strings, referencias cruzadas y exportación.</p>
+        <p className="text-mut mb-6">{t("app.welcomeText")}</p>
         <button className="btn-primary text-[14px] px-5 py-2" onClick={() => void pickAndOpen()}>
-          Abrir binario…
+          {t("app.openBinary")}
         </button>
         <p className="text-mut text-xs mt-4">
-          o arrástralo a la ventana · <kbd>Ctrl O</kbd>
+          {t("app.orDrag")} · <kbd>Ctrl O</kbd>
         </p>
-        {!inTauri() && <p className="text-warn text-xs mt-6">Estás viendo la UI en un navegador: abre la app de escritorio para analizar binarios.</p>}
+        {!inTauri() && <p className="text-warn text-xs mt-6">{t("app.browserOnly")}</p>}
       </div>
     </div>
   );

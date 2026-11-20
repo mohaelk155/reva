@@ -441,7 +441,7 @@ pub fn callgraph(s: &Session, req: &CgRequest) -> R<CallGraphView> {
             })
             .collect();
         set = all;
-        title = format!("Clase {cls}: {} métodos", imps.len());
+        title = reva_core::t!("Clase {cls}: {} métodos", "Class {cls}: {} methods", imps.len());
     } else {
         let center = match req.center.as_deref() {
             Some(c) => resolve_fn(s, c)?,
@@ -507,12 +507,13 @@ pub fn callgraph(s: &Session, req: &CgRequest) -> R<CallGraphView> {
             }
             roots = vec![from];
             let name = |v: &Va| g.names.get(v).cloned().unwrap_or_else(|| hx(*v));
-            title = format!(
+            title = reva_core::t!(
                 "Caminos {} → {}{}",
+                "Paths {} → {}{}",
                 name(&from),
                 name(&dest),
                 if swapped {
-                    " (invertido: el destino llama al origen)"
+                    reva_core::i18n::tr(" (invertido: el destino llama al origen)", " (reversed: the target calls the source)")
                 } else {
                     ""
                 }
@@ -546,8 +547,9 @@ pub fn callgraph(s: &Session, req: &CgRequest) -> R<CallGraphView> {
                 .collect();
             roots = if r.is_empty() { vec![center] } else { r };
             set = all;
-            title = format!(
+            title = reva_core::t!(
                 "Llamadas de {}",
+                "Calls of {}",
                 g.names.get(&center).cloned().unwrap_or_else(|| hx(center))
             );
         }

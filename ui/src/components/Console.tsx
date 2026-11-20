@@ -3,6 +3,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../ipc";
 import { useStore } from "../store";
+import { useT } from "../i18n";
 
 const history: string[] = [];
 const ADDR = /\b0x[0-9a-fA-F]{6,16}\b/g;
@@ -28,6 +29,7 @@ function Linked({ text }: { text: string }) {
 }
 
 export function Console() {
+  const t = useT();
   const lines = useStore((s) => s.con);
   const running = useStore((s) => s.pyRunning);
   const py = useStore((s) => s.py);
@@ -93,7 +95,7 @@ export function Console() {
   };
 
   const runFile = async () => {
-    const p = await openDialog({ multiple: false, directory: false, title: "Ejecutar script Python", filters: [{ name: "Python", extensions: ["py"] }] });
+    const p = await openDialog({ multiple: false, directory: false, title: t("console.runScriptDlg"), filters: [{ name: "Python", extensions: ["py"] }] });
     if (typeof p === "string") await pyRun({ file: p });
   };
 
@@ -118,20 +120,20 @@ export function Console() {
         <span className="text-mut mono text-[11px]">{py ? `${py.version}` : "…"}</span>
         {running && (
           <span className="flex items-center gap-1.5 text-acc">
-            <span className="inline-block w-3 h-3 border-2 border-acc/30 border-t-acc rounded-full animate-spin" /> ejecutando
+            <span className="inline-block w-3 h-3 border-2 border-acc/30 border-t-acc rounded-full animate-spin" /> {t("console.running")}
           </span>
         )}
         <div className="ml-auto flex gap-1.5">
-          <button className="btn" onClick={() => void runFile()} disabled={running} title="Ejecutar un fichero .py (IDAPython o API reva)">
-            Ejecutar script…
+          <button className="btn" onClick={() => void runFile()} disabled={running} title={t("console.runFileTitle")}>
+            {t("console.runFile")}
           </button>
-          <button className="btn" onClick={() => void api.pyStop()} disabled={!running} title="Detiene el script (mata el proceso Python)">
-            Detener
+          <button className="btn" onClick={() => void api.pyStop()} disabled={!running} title={t("console.stopTitle")}>
+            {t("console.stop")}
           </button>
-          <button className="btn" onClick={clear} title="Limpiar (Ctrl+L)">
-            Limpiar
+          <button className="btn" onClick={clear} title={t("console.clearTitle")}>
+            {t("console.clear")}
           </button>
-          <button className="btn" onClick={() => toggle(false)} title="Cerrar (Ctrl+`)">
+          <button className="btn" onClick={() => toggle(false)} title={t("console.closeTitle")}>
             ✕
           </button>
         </div>
@@ -155,7 +157,7 @@ export function Console() {
           onKeyDown={onKey}
           rows={rows}
           spellCheck={false}
-          placeholder={running ? "ejecutando…" : "idc.get_func_name(here())  ·  [hex(f.start) for f in reva.functions()][:5]"}
+          placeholder={running ? t("console.runningPh") : "idc.get_func_name(here())  ·  [hex(f.start) for f in reva.functions()][:5]"}
           className="flex-1 bg-transparent outline-none resize-none mono text-[12px] leading-[1.45] text-fg placeholder:text-[#4a5265]"
           data-testid="console-input"
         />

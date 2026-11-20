@@ -4,13 +4,16 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, DFunc, DPair, errText, SideBySide } from "../ipc";
 import { useStore } from "../store";
+import { tNow, type Key } from "../i18n";
+import { useT } from "../i18n";
 
 type Sub = "changed" | "added" | "removed" | "identical" | "strings" | "classes" | "secrets";
 type Sel = { a: string | null; b: string | null; key: string } | null;
 
-const HOW: Record<string, string> = { name: "nombre", hash: "hash", callgraph: "llamadas", signature: "firma", similar: "parecido" };
+const HOW = (k: string) => (["name", "hash", "callgraph", "signature", "similar"].includes(k) ? tNow(`diff.how.${k}` as Key) : k);
 
 export function DiffTab() {
+  const t = useT();
   const d = useStore((s) => s.diff);
   const busy = useStore((s) => s.diffBusy);
   const goTo = useStore((s) => s.goTo);
@@ -33,27 +36,27 @@ export function DiffTab() {
     };
   }, [sel?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (busy) return <div className="flex-1 grid place-items-center text-mut">Analizando la segunda versión y comparando…</div>;
-  if (!d) return <div className="flex-1 grid place-items-center text-mut">Pulsa “Diff…” y elige la versión nueva del binario</div>;
+  if (busy) return <div className="flex-1 grid place-items-center text-mut">{t("diff.busy")}</div>;
+  if (!d) return <div className="flex-1 grid place-items-center text-mut">{t("diff.empty")}</div>;
   const s = d.summary;
   const f = filter.toLowerCase();
   const exportAs = async (fmt: string, label: string) => {
-    const path = await saveDialog({ title: `Guardar diff (${label})`, defaultPath: `diff_${d.file_a}_${d.file_b}.${fmt}`, filters: [{ name: label, extensions: [fmt] }] });
+    const path = await saveDialog({ title: t("diff.saveTitle", { f: label }), defaultPath: `diff_${d.file_a}_${d.file_b}.${fmt}`, filters: [{ name: label, extensions: [fmt] }] });
     if (!path) return;
     try {
-      toast(`Diff guardado: ${await api.diffExport(fmt, path)}`);
+      toast(t("diff.saved", { p: await api.diffExport(fmt, path) }));
     } catch (e) {
       toast(errText(e), true);
     }
   };
   const subs: [Sub, string, number][] = [
-    ["changed", "Modificadas", s.changed],
-    ["added", "Nuevas", s.added],
-    ["removed", "Eliminadas", s.removed],
-    ["identical", "Idénticas", s.identical],
+    ["changed", t("diff.changed"), s.changed],
+    ["added", t("diff.added"), s.added],
+    ["removed", t("diff.removed"), s.removed],
+    ["identical", t("diff.identical"), s.identical],
     ["strings", "Strings", s.strings_added + s.strings_removed],
-    ["classes", "Clases", d.classes.length],
-    ["secrets", "Claves y constantes", s.secrets_changed],
+    ["classes", t("diff.classes"), d.classes.length],
+    ["secrets", t("diff.secrets"), s.secrets_changed],
   ];
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="diff-tab">
@@ -62,23 +65,23 @@ export function DiffTab() {
           <span className="mono text-[13px]">
             <span className="text-[#ff9b9b]">{d.file_a}</span> <span className="text-mut">→</span> <span className="text-[#8be0a4]">{d.file_b}</span>
           </span>
-          <span className="text-mut text-[12px]">{d.ms.toFixed(0)} ms · emparejadas por {Object.entries(s.by_method).map(([k, v]) => `${HOW[k] ?? k} ${v}`).join(", ")}</span>
+          <span className="text-mut text-[12px]">{d.ms.toFixed(0)} ms · {t("diff.matchedBy")} {Object.entries(s.by_method).map(([k, v]) => `${HOW(k)} ${v}`).join(", ")}</span>
           <div className="ml-auto flex gap-1.5">
             <button className="btn" onClick={() => void exportAs("html", "HTML")}>HTML</button>
             <button className="btn" onClick={() => void exportAs("md", "Markdown")}>MD</button>
             <button className="btn" onClick={() => void exportAs("json", "JSON")}>JSON</button>
-            <button className="btn" onClick={() => void closeDiff()} title="Cerrar la segunda versión">Cerrar</button>
+            <button className="btn" onClick={() => void closeDiff()} title={t("diff.closeTitle")}>{t("common.close")}</button>
           </div>
         </div>
         <div className="flex gap-2 mt-2 flex-wrap">
-          <Card label="Parecido del código" value={`${(s.similarity * 100).toFixed(1)}%`} color="#5aa2ff" />
-          <Card label="Funciones" value={`${s.functions_a} → ${s.functions_b}`} />
-          <Card label="Modificadas" value={s.changed} color="#f0c060" />
-          <Card label="Nuevas" value={s.added} color="#8be0a4" />
-          <Card label="Eliminadas" value={s.removed} color="#ff9b9b" />
+          <Card label={t("diff.similarity")} value={`${(s.similarity * 100).toFixed(1)}%`} color="#5aa2ff" />
+          <Card label={t("diff.functions")} value={`${s.functions_a} → ${s.functions_b}`} />
+          <Card label={t("diff.cardChanged")} value={s.changed} color="#f0c060" />
+          <Card label={t("diff.cardAdded")} value={s.added} color="#8be0a4" />
+          <Card label={t("diff.cardRemoved")} value={s.removed} color="#ff9b9b" />
           <Card label="Strings" value={`+${s.strings_added} −${s.strings_removed}`} />
-          <Card label="Clases" value={`+${s.classes_added} −${s.classes_removed} ~${s.classes_changed}`} />
-          <Card label="Claves/constantes" value={s.secrets_changed} color={s.secrets_changed ? "#ff9b9b" : undefined} />
+          <Card label={t("diff.cardClasses")} value={`+${s.classes_added} −${s.classes_removed} ~${s.classes_changed}`} />
+          <Card label={t("diff.keys")} value={s.secrets_changed} color={s.secrets_changed ? "#ff9b9b" : undefined} />
         </div>
       </div>
       <div className="flex items-center gap-1 px-3 py-1.5 border-b border-line text-[12.5px] shrink-0 whitespace-nowrap overflow-x-auto">
@@ -87,7 +90,7 @@ export function DiffTab() {
             {t} <span className="text-[11px] opacity-70">{n}</span>
           </button>
         ))}
-        <input className="input !py-0.5 ml-auto w-[220px]" placeholder="Filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="input !py-0.5 ml-auto w-[220px]" placeholder={t("diff.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="flex-1 flex min-h-0">
         <div className={`${sel ? "w-[44%]" : "flex-1"} min-w-0 overflow-auto border-r border-line`}>
@@ -128,7 +131,7 @@ export function DiffTab() {
               {d.classes.filter((c) => !f || c.class.toLowerCase().includes(f)).map((c) => (
                 <div key={c.class} className="rounded border border-line bg-panel px-3 py-2">
                   <div className="mono">
-                    <span className={c.status === "added" ? "text-[#8be0a4]" : c.status === "removed" ? "text-[#ff9b9b]" : "text-[#f0c060]"}>{c.status === "added" ? "+ nueva" : c.status === "removed" ? "− eliminada" : "~ cambiada"}</span> {c.class}
+                    <span className={c.status === "added" ? "text-[#8be0a4]" : c.status === "removed" ? "text-[#ff9b9b]" : "text-[#f0c060]"}>{c.status === "added" ? t("diff.newClass") : c.status === "removed" ? t("diff.removedClass") : t("diff.changedClass")}</span> {c.class}
                   </div>
                   {[...c.methods_added.map((m) => ["+", m]), ...c.ivars_added.map((m) => ["+ ivar", m])].map(([k, m]) => (
                     <div key={k + m} className="mono text-[#8be0a4] pl-4">{k} {m}</div>
@@ -142,11 +145,11 @@ export function DiffTab() {
           )}
           {sub === "secrets" && (
             <div className="p-3 space-y-2 text-[12.5px]">
-              {d.secrets.length === 0 && <div className="text-mut">Sin cambios en claves, constantes criptográficas ni secretos.</div>}
+              {d.secrets.length === 0 && <div className="text-mut">{t("diff.noSecrets")}</div>}
               {d.secrets.map((x, i) => (
                 <div key={i} className="rounded border border-line bg-panel px-3 py-2" style={{ borderLeft: `4px solid ${x.status === "added" ? "#8be0a4" : "#ff9b9b"}` }}>
                   <div>
-                    <b>{x.status === "added" ? "Nuevo" : "Eliminado"}</b> · {x.title}
+                    <b>{x.status === "added" ? t("diff.newSecret") : t("diff.removedSecret")}</b> · {x.title}
                   </div>
                   <div className="mono text-[11.5px] text-mut break-all">{x.evidence}</div>
                 </div>
@@ -184,16 +187,17 @@ function Bar({ v }: { v: number }) {
 }
 
 function PairTable({ pairs, sel, onPick, onGo }: { pairs: DPair[]; sel: Sel; onPick: (p: DPair) => void; onGo: (p: DPair) => void }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({ count: pairs.length, getScrollElement: () => ref.current, estimateSize: () => 26, overscan: 20 });
   return (
     <div ref={ref} className="h-full overflow-auto text-[12px]">
       <div className="flex px-3 py-1 text-mut border-b border-line sticky top-0 bg-bg z-10">
-        <span className="w-[100px]">Parecido</span>
-        <span className="flex-1">Función</span>
+        <span className="w-[100px]">{t("diff.colSimilarity")}</span>
+        <span className="flex-1">{t("diff.colFunction")}</span>
         <span className="w-[110px]">A</span>
         <span className="w-[110px]">B</span>
-        <span className="w-[70px]">Por</span>
+        <span className="w-[70px]">{t("diff.colBy")}</span>
       </div>
       <div style={{ height: v.getTotalSize(), position: "relative" }}>
         {v.getVirtualItems().map((it) => {
@@ -206,7 +210,7 @@ function PairTable({ pairs, sel, onPick, onGo }: { pairs: DPair[]; sel: Sel; onP
               style={{ position: "absolute", top: 0, left: 0, right: 0, height: 26, transform: `translateY(${it.start}px)` }}
               onClick={() => onPick(p)}
               onDoubleClick={() => onGo(p)}
-              title="Clic: lado a lado · doble clic: abrir en el desensamblado"
+              title={t("diff.rowTitle")}
             >
               <span className="w-[100px]">
                 <Bar v={p.similarity} />
@@ -217,7 +221,7 @@ function PairTable({ pairs, sel, onPick, onGo }: { pairs: DPair[]; sel: Sel; onP
               </span>
               <span className="w-[110px] mono text-mut">{p.a.addr}</span>
               <span className="w-[110px] mono text-mut">{p.b.addr}</span>
-              <span className="w-[70px] text-mut">{HOW[p.how] ?? p.how}</span>
+              <span className="w-[70px] text-mut">{HOW(p.how)}</span>
             </div>
           );
         })}
@@ -227,6 +231,7 @@ function PairTable({ pairs, sel, onPick, onGo }: { pairs: DPair[]; sel: Sel; onP
 }
 
 function FuncTable({ funcs, kind, sel, onPick, onGo }: { funcs: DFunc[]; kind: "added" | "removed"; sel: Sel; onPick: (f: DFunc) => void; onGo?: (f: DFunc) => void }) {
+  const t = useT();
   const color = kind === "added" ? "#8be0a4" : "#ff9b9b";
   return (
     <table className="w-full text-[12px]">
@@ -238,7 +243,7 @@ function FuncTable({ funcs, kind, sel, onPick, onGo }: { funcs: DFunc[]; kind: "
               <td className="px-3 w-6" style={{ color }}>{kind === "added" ? "+" : "−"}</td>
               <td className="px-2 mono py-1">{x.name}</td>
               <td className="px-2 mono text-mut">{x.addr}</td>
-              <td className="px-2 text-mut">{x.size} B · {x.blocks} bloques</td>
+              <td className="px-2 text-mut">{x.size} B · {t("diff.blocks", { n: x.blocks })}</td>
             </tr>
           );
         })}
@@ -248,6 +253,7 @@ function FuncTable({ funcs, kind, sel, onPick, onGo }: { funcs: DFunc[]; kind: "
 }
 
 function SidePane({ sbs, onClose }: { sbs: SideBySide | null; onClose: () => void }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const rows = sbs?.rows ?? [];
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => ref.current, estimateSize: () => 19, overscan: 30 });
@@ -264,7 +270,7 @@ function SidePane({ sbs, onClose }: { sbs: SideBySide | null; onClose: () => voi
           <span className="text-[#ff9b9b]">{sbs?.name_a || "—"}</span> ↔ <span className="text-[#8be0a4]">{sbs?.name_b || "—"}</span>
         </span>
         <span className="text-mut whitespace-nowrap">
-          {counts.same} iguales · <span className="text-[#f0c060]">{counts.changed} cambiadas</span> · <span className="text-[#8be0a4]">+{counts.added}</span> · <span className="text-[#ff9b9b]">−{counts.removed}</span>
+          {t("diff.same", { n: counts.same })} · <span className="text-[#f0c060]">{t("diff.changedLines", { n: counts.changed })}</span> · <span className="text-[#8be0a4]">+{counts.added}</span> · <span className="text-[#ff9b9b]">−{counts.removed}</span>
         </span>
         <button className="btn ml-auto" onClick={onClose}>✕</button>
       </div>

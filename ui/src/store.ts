@@ -1,7 +1,8 @@
 // Estado global de la UI (Zustand).
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
-import { api, AuditEvent, AuditReport, CgRequest, DiffResult, errText, Finding, FnView, Inspect, Meta, PyInfo, PyResult, Tree } from "./ipc";
+import { api, syncLang, AuditEvent, AuditReport, CgRequest, DiffResult, errText, Finding, FnView, Inspect, Meta, PyInfo, PyResult, Tree } from "./ipc";
+import { tNow, useLang } from "./i18n";
 
 export type CenterTab = "audit" | "diff" | "disasm" | "pseudo" | "graph" | "functions" | "strings" | "classes" | "notes" | "info";
 
@@ -18,6 +19,7 @@ export type Dialog =
   | { kind: "comment"; addr: string; current: string }
   | { kind: "xrefs"; addr: string }
   | { kind: "export" }
+  | { kind: "about" }
   | { kind: "emulate"; addr: string; name: string; callSite?: string }
   | null;
 
@@ -86,7 +88,7 @@ function trimCon(c: ConLine[]): ConLine[] {
   let total = 0;
   for (let i = c.length - 1; i >= 0; i--) {
     total += c[i].text.length;
-    if (total > 1_000_000) return [{ kind: "info", text: "… (salida anterior recortada)" }, ...c.slice(i + 1)];
+    if (total > 1_000_000) return [{ kind: "info", text: tNow("store.outputTrimmed") }, ...c.slice(i + 1)];
   }
   return c;
 }
@@ -116,7 +118,7 @@ export const useStore = create<State>((set, get) => ({
       const diff = await api.diffOpen(path);
       set({ diff });
       const s = diff.summary;
-      get().toast(`Diff: ${s.changed} modificadas · ${s.added} nuevas · ${s.removed} eliminadas · ${(s.similarity * 100).toFixed(1)}% igual`);
+      get().toast(tNow("store.diffDone", { c: s.changed, a: s.added, r: s.removed, p: (s.similarity * 100).toFixed(1) }));
     } catch (e) {
       get().toast(errText(e), true);
     } finally {
@@ -144,7 +146,7 @@ export const useStore = create<State>((set, get) => ({
         .pyInfo()
         .then((py) => {
           set({ py });
-          get().conAppend({ kind: "info", text: `Python ${py.version} · ${py.python}\nMódulos: reva, idc, idautils, idaapi (e ida_*). help() en reva.help(). Enter ejecuta · Shift+Enter nueva línea · ↑↓ historial` });
+          get().conAppend({ kind: "info", text: tNow("store.pyBanner", { v: py.version, p: py.python }) });
         })
         .catch((e) => get().conAppend({ kind: "err", text: errText(e) }));
     }
@@ -184,7 +186,7 @@ export const useStore = create<State>((set, get) => ({
       }
       if (!get().py) api.pyInfo().then((py) => set({ py })).catch(() => {});
       if (r.error) get().conAppend({ kind: "err", text: r.error });
-      if ("file" in what) get().conAppend({ kind: "info", text: `${r.ok ? "✓" : "✗"} ${(performance.now() - t0).toFixed(0)} ms · ${r.calls} llamadas al motor` });
+      if ("file" in what) get().conAppend({ kind: "info", text: `${r.ok ? "✓" : "✗"} ${(performance.now() - t0).toFixed(0)} ms · ${tNow("store.engineCalls", { n: r.calls })}` });
       if (r.mutated) await get().refresh();
     } catch (e) {
       get().conAppend({ kind: "err", text: errText(e) });
@@ -216,7 +218,7 @@ export const useStore = create<State>((set, get) => ({
         audit,
         auditStages: audit.stages.map((s) => ({ status: "done", ms: s.elapsed_ms, findings: s.findings.length })),
       });
-      get().toast(`ANALIZAR TODO: ${audit.stages.reduce((n, s) => n + s.findings.length, 0)} hallazgos · dificultad ${audit.score.value.toFixed(1)}/10 · ${(performance.now() - t0).toFixed(0)} ms`);
+      get().toast(tNow("store.analyzeDone", { n: audit.stages.reduce((n, s) => n + s.findings.length, 0), d: audit.score.value.toFixed(1), ms: (performance.now() - t0).toFixed(0) }));
     } catch (e) {
       get().toast(errText(e), true);
     } finally {
@@ -226,7 +228,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async open(path) {
-    set({ loading: `Analizando ${path.split(/[\\/]/).pop()}…` });
+    set({ loading: tNow("store.analyzing", { f: path.split(/[\\/]/).pop() ?? "" }) });
     try {
       const meta = await api.openBinary(path);
       const tree = await api.tree();
@@ -240,7 +242,7 @@ export const useStore = create<State>((set, get) => ({
       if (get().consoleOpen) get().toggleConsole(true);
       const first = meta.entry ?? (await api.functions("", 0, 1)).items[0]?.start;
       if (first) await get().goTo(first, { noHistory: true });
-      get().toast(`${meta.file}: ${meta.functions} funciones · ${meta.classes} clases · ${meta.loadMs.toFixed(0)} ms`);
+      get().toast(tNow("store.opened", { f: meta.file, n: meta.functions, c: meta.classes, ms: meta.loadMs.toFixed(0) }));
     } catch (e) {
       get().toast(errText(e), true);
     } finally {
@@ -320,3 +322,17 @@ export const useStore = create<State>((set, get) => ({
     if (s) await get().select(s);
   },
 }));
+
+// Cambio de idioma en caliente: el backend recibe el nuevo idioma y se vuelven
+// a pedir los datos con texto (informe, diff, vista actual) sin recargar.
+useLang.subscribe((s, prev) => {
+  if (s.lang === prev.lang) return;
+  void (async () => {
+    await syncLang(true);
+    const st = useStore.getState();
+    if (!st.meta) return;
+    const [audit, diff] = await Promise.all([st.audit ? api.getAudit() : Promise.resolve(null), st.diff ? api.diffGet() : Promise.resolve(null)]);
+    useStore.setState({ ...(audit ? { audit } : {}), ...(diff ? { diff } : {}) });
+    await st.refresh();
+  })();
+});

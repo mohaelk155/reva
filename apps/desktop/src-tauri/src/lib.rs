@@ -64,13 +64,18 @@ pub struct AppState {
 
 type R<T> = Result<T, String>;
 
+/// Mensaje de error en el idioma de la UI.
+fn loc_err(e: String) -> String {
+    reva_core::i18n::messages().localize(&e)
+}
+
 fn with<T>(st: &State<'_, AppState>, f: impl FnOnce(&Session) -> R<T>) -> R<T> {
     let g = st
         .session
         .read()
-        .map_err(|_| "estado bloqueado".to_string())?;
-    let s = g.as_ref().ok_or("no hay ningún binario abierto")?;
-    f(s)
+        .map_err(|_| loc_err("estado bloqueado".to_string()))?;
+    let s = g.as_ref().ok_or_else(|| loc_err("no hay ningún binario abierto".to_string()))?;
+    f(s).map_err(loc_err)
 }
 
 fn with_mut<T>(st: &State<'_, AppState>, f: impl FnOnce(&mut Session) -> R<T>) -> R<T> {
@@ -78,8 +83,16 @@ fn with_mut<T>(st: &State<'_, AppState>, f: impl FnOnce(&mut Session) -> R<T>) -
         .session
         .write()
         .map_err(|_| "estado bloqueado".to_string())?;
-    let s = g.as_mut().ok_or("no hay ningún binario abierto")?;
-    f(s)
+    let s = g.as_mut().ok_or_else(|| loc_err("no hay ningún binario abierto".to_string()))?;
+    f(s).map_err(loc_err)
+}
+
+/// Idioma de la UI: la app lo envía al arrancar y cada vez que cambia.
+#[tauri::command]
+async fn set_lang(lang: String) -> R<String> {
+    let l = reva_core::i18n::Lang::parse(&lang).unwrap_or_default();
+    reva_core::i18n::set_global(l);
+    Ok(l.code().into())
 }
 
 #[tauri::command]
@@ -383,7 +396,7 @@ async fn diff_open(app: AppHandle, path: String) -> R<Arc<reva_diff::DiffResult>
             other,
             result: result.clone(),
         });
-        Ok(result)
+        Ok(localized_diff(&result))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -396,7 +409,20 @@ async fn diff_get(state: State<'_, AppState>) -> R<Option<Arc<reva_diff::DiffRes
         .lock()
         .map_err(|_| "estado bloqueado".to_string())?
         .as_ref()
-        .map(|d| d.result.clone()))
+        .map(|d| localized_diff(&d.result)))
+}
+
+/// Los títulos de claves/secretos vienen de la auditoría (en español): se traducen.
+fn localized_diff(r: &Arc<reva_diff::DiffResult>) -> Arc<reva_diff::DiffResult> {
+    if reva_core::i18n::current() == reva_core::i18n::Lang::Es {
+        return r.clone();
+    }
+    let mut c = (**r).clone();
+    for x in &mut c.secrets {
+        x.title = reva_audit::catalog().to_en(&x.title);
+        x.evidence = reva_audit::catalog().to_en(&x.evidence);
+    }
+    Arc::new(c)
 }
 
 #[tauri::command]
@@ -476,10 +502,22 @@ async fn analyze_all(app: AppHandle) -> R<Arc<reva_audit::AuditReport>> {
             .map_err(|_| "estado bloqueado".to_string())?;
         let s = g.as_ref().ok_or("no hay ningún binario abierto")?;
         let p = s.p();
+        // El informe se guarda en español (canónico) y se traduce al pedirlo;
+        // los eventos en vivo salen ya en el idioma de la UI.
+        let ui = reva_core::i18n::current();
         let emit = |e: reva_audit::Event| {
+            let e = match e {
+                reva_audit::Event::Finding { finding } => reva_audit::Event::Finding { finding: finding.localized(ui) },
+                reva_audit::Event::Started { stage, number, title } => reva_audit::Event::Started {
+                    stage,
+                    number,
+                    title: if ui == reva_core::i18n::Lang::En { reva_audit::catalog().to_en(&title) } else { title },
+                },
+                other => other,
+            };
             let _ = handle.emit("audit://event", &e);
         };
-        Ok(reva_audit::run(&p.img, &p.objc, &p.an, &s.file_name, &emit))
+        Ok(reva_core::i18n::with_lang(reva_core::i18n::Lang::Es, || reva_audit::run(&p.img, &p.objc, &p.an, &s.file_name, &emit)))
     })
     .await;
     let report = match res {
@@ -494,7 +532,18 @@ async fn analyze_all(app: AppHandle) -> R<Arc<reva_audit::AuditReport>> {
     if let Ok(mut a) = app.state::<AppState>().audit.lock() {
         *a = Some(report.clone());
     }
-    Ok(report)
+    Ok(localized_report(&report))
+}
+
+/// Copia del informe en el idioma vigente de la UI.
+fn localized_report(r: &Arc<reva_audit::AuditReport>) -> Arc<reva_audit::AuditReport> {
+    let lang = reva_core::i18n::current();
+    if lang == reva_core::i18n::Lang::Es {
+        return r.clone();
+    }
+    let mut c = (**r).clone();
+    c.localize(lang);
+    Arc::new(c)
 }
 
 #[tauri::command]
@@ -502,8 +551,9 @@ async fn get_audit(state: State<'_, AppState>) -> R<Option<Arc<reva_audit::Audit
     Ok(state
         .audit
         .lock()
-        .map_err(|_| "estado bloqueado".to_string())?
-        .clone())
+        .map_err(|_| loc_err("estado bloqueado".to_string()))?
+        .as_ref()
+        .map(localized_report))
 }
 
 #[tauri::command]
@@ -512,14 +562,16 @@ async fn export_audit(state: State<'_, AppState>, format: String, path: String) 
         .audit
         .lock()
         .map_err(|_| "estado bloqueado".to_string())?
-        .clone()
-        .ok_or("primero pulsa ANALIZAR TODO")?;
+        .as_ref()
+        .map(localized_report)
+        .ok_or_else(|| loc_err("primero pulsa ANALIZAR TODO".to_string()))?;
+    let lang = reva_core::i18n::current();
     let f = reva_audit::report::Format::parse(&format)
         .ok_or_else(|| format!("formato desconocido: {format}"))?;
     tauri::async_runtime::spawn_blocking(move || -> R<String> {
         let file = std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?;
         let mut w = std::io::BufWriter::new(file);
-        reva_audit::report::render(&report, f, &mut w).map_err(|e| e.to_string())?;
+        reva_core::i18n::with_lang(lang, || reva_audit::report::render(&report, f, &mut w)).map_err(|e| e.to_string())?;
         std::io::Write::flush(&mut w).map_err(|e| e.to_string())?;
         Ok(path)
     })
@@ -729,6 +781,7 @@ pub fn run() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             open_binary,
+            set_lang,
             get_swift,
             decompile,
             initial_file,

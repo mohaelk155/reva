@@ -4,18 +4,73 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { api, errText, Hit, Xrefs } from "../ipc";
 import { CenterTab, useStore } from "../store";
 import { EmulateDialog } from "./Emulate";
+import { currentLang, useLang } from "../i18n";
+import { useT } from "../i18n";
+import { tNow } from "../i18n";
+
+/** Selector de idioma: ES | EN (el activo resaltado). Cambia la UI al instante. */
+export function LangSwitch() {
+  const lang = useLang((s) => s.lang);
+  const setLang = useLang((s) => s.setLang);
+  return (
+    <div className="flex rounded border border-line overflow-hidden text-[11px] font-semibold shrink-0" data-testid="lang-switch">
+      {(["es", "en"] as const).map((l) => (
+        <button
+          key={l}
+          onClick={() => setLang(l)}
+          className={`px-1.5 py-0.5 ${lang === l ? "bg-acc/25 text-white" : "text-mut hover:text-fg"}`}
+          aria-pressed={lang === l}
+          data-testid={`lang-${l}`}
+        >
+          {l.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AboutDialog() {
+  const t = useT();
+  const setDialog = useStore((s) => s.setDialog);
+  return (
+    <Modal title={t("about.title")} onClose={() => setDialog(null)}>
+      <div className="flex gap-4 items-start text-[13px]">
+        <Logo size={56} />
+        <div className="space-y-2">
+          <div className="font-semibold">Reva · {t("about.version", { v: "0.2.0" })} · {currentLang().toUpperCase()}</div>
+          <p className="text-mut">{t("about.text")}</p>
+          <p className="text-mut">{t("about.license")}</p>
+          <div>
+            <div className="text-[11px] uppercase text-mut mb-1">{t("about.shortcuts")}</div>
+            <div className="text-[12px]">{t("about.shortcutsList")}</div>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <span className="text-[11px] uppercase text-mut">{t("about.language")}</span>
+            <LangSwitch />
+          </div>
+        </div>
+      </div>
+      <div className="flex justify-end mt-4">
+        <button className="btn" onClick={() => setDialog(null)}>
+          {t("common.close")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
 
 export async function pickDiff() {
-  const path = await openDialog({ multiple: false, directory: false, title: "Comparar con otra versión (la actual es la antigua)" });
+  const path = await openDialog({ multiple: false, directory: false, title: tNow("chrome.pickDiffTitle") });
   if (typeof path === "string") await useStore.getState().openDiff(path);
 }
 
 export async function pickAndOpen() {
-  const path = await openDialog({ multiple: false, directory: false, title: "Abrir binario (Mach-O, dylib, fat…)" });
+  const path = await openDialog({ multiple: false, directory: false, title: tNow("chrome.pickOpenTitle") });
   if (typeof path === "string") await useStore.getState().open(path);
 }
 
 export function Toolbar({ onSearch }: { onSearch: () => void }) {
+  const t = useT();
   const meta = useStore((s) => s.meta);
   const tab = useStore((s) => s.tab);
   const hasDiff = useStore((s) => s.diff !== null || s.diffBusy);
@@ -30,57 +85,61 @@ export function Toolbar({ onSearch }: { onSearch: () => void }) {
   const consoleOpen = useStore((s) => s.consoleOpen);
   const toggleConsole = useStore((s) => s.toggleConsole);
   const tabs: [CenterTab, string][] = [
-    ["audit", "Informe"],
+    ["audit", t("chrome.tabReport")],
     ...(hasDiff ? ([["diff", "Diff"]] as [CenterTab, string][]) : []),
-    ["disasm", "Desensamblado"],
-    ["pseudo", "Pseudo-C"],
-    ["graph", "Grafo"],
-    ["functions", "Funciones"],
-    ["strings", "Strings"],
-    ["classes", "Clases"],
-    ["notes", "Notas"],
-    ["info", "Info"],
+    ["disasm", t("chrome.tabDisasm")],
+    ["pseudo", t("chrome.tabPseudo")],
+    ["graph", t("chrome.tabGraph")],
+    ["functions", t("chrome.tabFunctions")],
+    ["strings", t("chrome.tabStrings")],
+    ["classes", t("chrome.tabClasses")],
+    ["notes", t("chrome.tabNotes")],
+    ["info", t("chrome.tabInfo")],
   ];
   return (
     <header className="h-11 shrink-0 flex items-center gap-2 px-3 border-b border-line bg-panel">
       <Logo />
       <span className="font-semibold tracking-wide mr-2">Reva</span>
       {meta && <span className="text-mut text-xs mono mr-2 truncate max-w-[220px]">{meta.file} · {meta.arch}</span>}
-      <button className="btn" onClick={() => void pickAndOpen()} title="Abrir (Ctrl+O)">
-        Abrir
+      <button className="btn" onClick={() => void pickAndOpen()} title={t("chrome.openTitle")}>
+        {t("chrome.open")}
       </button>
       {meta && (
         <>
-          <button className="btn" onClick={back} disabled={!history.length} title="Atrás (Alt+←)">
+          <button className="btn" onClick={back} disabled={!history.length} title={t("chrome.backTitle")}>
             ←
           </button>
-          <button className="btn" onClick={forward} disabled={!future.length} title="Adelante (Alt+→)">
+          <button className="btn" onClick={forward} disabled={!future.length} title={t("chrome.forwardTitle")}>
             →
           </button>
-          <button className="btn" onClick={() => setDialog({ kind: "goto" })} title="Ir a (G)">
-            Ir a
+          <button className="btn" onClick={() => setDialog({ kind: "goto" })} title={t("chrome.gotoTitle")}>
+            {t("chrome.goto")}
           </button>
-          <button className="btn" onClick={onSearch} title="Buscar (Ctrl+K)">
-            Buscar
+          <button className="btn" onClick={onSearch} title={t("chrome.searchTitle")}>
+            {t("chrome.search")}
           </button>
-          <button className="btn" onClick={() => setDialog({ kind: "export" })} title="Exportar (Ctrl+E)">
-            Exportar
+          <button className="btn" onClick={() => setDialog({ kind: "export" })} title={t("chrome.exportTitle")}>
+            {t("chrome.export")}
           </button>
-          <button className="btn" onClick={() => void pickDiff()} title="Comparar con otra versión del binario" data-testid="diff-btn">
+          <button className="btn" onClick={() => void pickDiff()} title={t("chrome.diffTitle")} data-testid="diff-btn">
             Diff…
           </button>
-          <button className={`btn ${consoleOpen ? "border-acc text-white" : ""}`} onClick={() => toggleConsole()} title="Consola Python (Ctrl+Shift+P)" data-testid="python-btn">
+          <button className={`btn ${consoleOpen ? "border-acc text-white" : ""}`} onClick={() => toggleConsole()} title={t("chrome.pythonTitle")} data-testid="python-btn">
             Python
           </button>
           <button
             className="ml-1 px-3 py-1 rounded-md text-[12.5px] whitespace-nowrap font-semibold tracking-wide text-white bg-gradient-to-r from-[#2d6cdf] to-[#7c5cff] hover:brightness-110 disabled:opacity-60 flex items-center gap-1.5"
             onClick={() => void analyzeAll()}
             disabled={running}
-            title="Ejecuta las 14 etapas de auditoría (Ctrl+Shift+A)"
+            title={t("chrome.analyzeTitle")}
             data-testid="analyze-all"
           >
             {running ? <span className="inline-block w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : "⚡"}
-            ANALIZAR TODO
+            {t("chrome.analyzeAll")}
+          </button>
+          <LangSwitch />
+          <button className="btn" onClick={() => setDialog({ kind: "about" })} title={t("chrome.about")}>
+            ⓘ
           </button>
           <nav className="ml-auto flex gap-1">
             {tabs.map(([t, l]) => (
@@ -90,6 +149,14 @@ export function Toolbar({ onSearch }: { onSearch: () => void }) {
             ))}
           </nav>
         </>
+      )}
+      {!meta && (
+        <div className="ml-auto flex items-center gap-2">
+          <LangSwitch />
+          <button className="btn" onClick={() => setDialog({ kind: "about" })} title={t("chrome.about")}>
+            ⓘ
+          </button>
+        </div>
       )}
     </header>
   );
@@ -114,6 +181,7 @@ export function Logo({ size = 22 }: { size?: number }) {
 export type SearchHandle = { focus: () => void };
 
 export const SearchBar = forwardRef<SearchHandle>(function SearchBar(_, ref) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [idx, setIdx] = useState(0);
@@ -193,11 +261,11 @@ export const SearchBar = forwardRef<SearchHandle>(function SearchBar(_, ref) {
             } else return;
             e.preventDefault();
           }}
-          placeholder="Buscar en todo… funciones, -[Clase sel], strings, imports, clases, 0xdirección"
+          placeholder={t("chrome.searchPlaceholder")}
           className="flex-1 bg-transparent outline-none text-[13px] py-0.5"
           data-testid="search-input"
         />
-        {q && <span className="text-mut text-[11px] mono">{hits.length} resultados{ms !== null ? ` · ${ms.toFixed(0)} ms` : ""}</span>}
+        {q && <span className="text-mut text-[11px] mono">{t("chrome.results", { n: hits.length })}{ms !== null ? ` · ${ms.toFixed(0)} ms` : ""}</span>}
       </div>
     </div>
   );
@@ -208,23 +276,24 @@ function kindColor(k: string) {
 }
 
 export function StatusBar() {
+  const t = useT();
   const meta = useStore((s) => s.meta);
   const selected = useStore((s) => s.selected);
   const loading = useStore((s) => s.loading);
   return (
     <footer className="h-6 shrink-0 flex items-center gap-4 px-3 text-[11.5px] text-mut bg-[#0b0d12] border-t border-line">
-      <span className={loading ? "text-warn" : "text-cm"}>{loading ?? "Listo"}</span>
+      <span className={loading ? "text-warn" : "text-cm"}>{loading ?? t("chrome.ready")}</span>
       {meta && (
         <>
-          <span>{meta.functions.toLocaleString()} funciones</span>
+          <span>{t("chrome.statusFunctions", { n: meta.functions.toLocaleString() })}</span>
           <span>{meta.strings.toLocaleString()} strings</span>
-          <span>{meta.classes} clases · {meta.methods} métodos</span>
+          <span>{t("chrome.statusClasses", { c: meta.classes, m: meta.methods })}</span>
           <span>
             msgSend {meta.msgsendsResolved}/{meta.msgsends}
           </span>
-          <span>cobertura {meta.coverage.toFixed(1)}%</span>
+          <span>{t("chrome.statusCoverage", { p: meta.coverage.toFixed(1) })}</span>
           <span>{meta.loadMs.toFixed(0)} ms</span>
-          {meta.encrypted && <span className="text-warn">CIFRADO</span>}
+          {meta.encrypted && <span className="text-warn">{t("chrome.encrypted")}</span>}
           {selected && <span className="ml-auto mono">{selected}</span>}
         </>
       )}
@@ -257,6 +326,7 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 }
 
 function PromptDialog({ title, initial, placeholder, onSubmit }: { title: string; initial: string; placeholder: string; onSubmit: (v: string) => Promise<void> }) {
+  const t = useT();
   const setDialog = useStore((s) => s.setDialog);
   const [v, setV] = useState(initial);
   const [err, setErr] = useState("");
@@ -289,13 +359,14 @@ function PromptDialog({ title, initial, placeholder, onSubmit }: { title: string
       />
       {err && <div className="text-[#ff8b8b] text-xs mt-2">{err}</div>}
       <div className="text-mut text-xs mt-2">
-        <kbd>Enter</kbd> aceptar · <kbd>Esc</kbd> cancelar
+        <kbd>Enter</kbd> {t("chrome.promptHelp")} · <kbd>Esc</kbd> {t("common.cancel").toLowerCase()}
       </div>
     </Modal>
   );
 }
 
 function XrefsDialog({ addr }: { addr: string }) {
+  const t = useT();
   const setDialog = useStore((s) => s.setDialog);
   const goTo = useStore((s) => s.goTo);
   const [x, setX] = useState<Xrefs | null>(null);
@@ -318,14 +389,14 @@ function XrefsDialog({ addr }: { addr: string }) {
       </div>
     ));
   return (
-    <Modal title={`Referencias cruzadas · ${x?.name ?? addr}`} onClose={() => setDialog(null)}>
+    <Modal title={t("chrome.xrefsTitle", { name: x?.name ?? addr })} onClose={() => setDialog(null)}>
       {!x ? (
-        <div className="text-mut">Cargando…</div>
+        <div className="text-mut">{t("common.loading")}</div>
       ) : (
         <div className="max-h-[55vh] overflow-auto text-[12.5px]">
-          <div className="text-mut text-[11px] uppercase mb-1">Hacia aquí ({x.to.length})</div>
+          <div className="text-mut text-[11px] uppercase mb-1">{t("chrome.toHere", { n: x.to.length })}</div>
           {list(x.to, true)}
-          <div className="text-mut text-[11px] uppercase mt-3 mb-1">Desde aquí ({x.from.length})</div>
+          <div className="text-mut text-[11px] uppercase mt-3 mb-1">{t("chrome.fromHere", { n: x.from.length })}</div>
           {list(x.from, false)}
         </div>
       )}
@@ -334,6 +405,7 @@ function XrefsDialog({ addr }: { addr: string }) {
 }
 
 function ExportDialog() {
+  const t = useT();
   const setDialog = useStore((s) => s.setDialog);
   const meta = useStore((s) => s.meta);
   const view = useStore((s) => s.view);
@@ -351,7 +423,7 @@ function ExportDialog() {
     setBusy(true);
     try {
       const r = await api.exportAnalysis({ kind, value, depth, format, path });
-      toast(`Exportadas ${r.functions} funciones → ${r.path} (${(r.bytes / 1024).toFixed(1)} KB)`);
+      toast(t("chrome.exported", { n: r.functions, path: r.path, kb: (r.bytes / 1024).toFixed(1) }));
       setDialog(null);
     } catch (e) {
       toast(errText(e), true);
@@ -360,38 +432,38 @@ function ExportDialog() {
     }
   };
   return (
-    <Modal title="Exportar análisis" onClose={() => setDialog(null)}>
+    <Modal title={t("chrome.exportTitleDlg")} onClose={() => setDialog(null)}>
       <div className="grid grid-cols-[120px_1fr] gap-y-3 items-center text-[13px]">
-        <span className="text-mut">Selección</span>
+        <span className="text-mut">{t("chrome.selection")}</span>
         <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="class">Clase ObjC</option>
-          <option value="prefix">Prefijo de nombre</option>
-          <option value="contains">Nombre contiene</option>
-          <option value="function">Función concreta</option>
-          <option value="all">Binario completo</option>
+          <option value="class">{t("chrome.selClass")}</option>
+          <option value="prefix">{t("chrome.selPrefix")}</option>
+          <option value="contains">{t("chrome.selContains")}</option>
+          <option value="function">{t("chrome.selFunction")}</option>
+          <option value="all">{t("chrome.selAll")}</option>
         </select>
         {kind !== "all" && (
           <>
-            <span className="text-mut">Valor</span>
+            <span className="text-mut">{t("chrome.value")}</span>
             <input className="input mono" value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === "prefix" ? "-[AuthGateViewController" : "AuthGateViewController"} />
           </>
         )}
-        <span className="text-mut">Dependencias</span>
+        <span className="text-mut">{t("chrome.dependencies")}</span>
         <input className="input w-24" type="number" min={0} max={10} value={depth} onChange={(e) => setDepth(Number(e.target.value))} />
-        <span className="text-mut">Formato</span>
+        <span className="text-mut">{t("chrome.format")}</span>
         <select className="input" value={format} onChange={(e) => setFormat(e.target.value)}>
-          <option value="html">HTML navegable</option>
+          <option value="html">{t("chrome.fmtHtml")}</option>
           <option value="md">Markdown</option>
-          <option value="txt">Texto (estilo IDA)</option>
+          <option value="txt">{t("chrome.fmtTxt")}</option>
           <option value="json">JSON</option>
         </select>
       </div>
       <div className="flex justify-end gap-2 mt-5">
         <button className="btn" onClick={() => setDialog(null)}>
-          Cancelar
+          {t("common.cancel")}
         </button>
         <button className="btn-primary" disabled={busy} onClick={() => void run()}>
-          {busy ? "Exportando…" : "Exportar…"}
+          {busy ? t("chrome.exporting") : t("chrome.exportEllipsis")}
         </button>
       </div>
     </Modal>
@@ -399,6 +471,7 @@ function ExportDialog() {
 }
 
 export function Dialogs() {
+  const t = useT();
   const d = useStore((s) => s.dialog);
   const goTo = useStore((s) => s.goTo);
   const refresh = useStore((s) => s.refresh);
@@ -409,9 +482,9 @@ export function Dialogs() {
     case "goto":
       return (
         <PromptDialog
-          title="Ir a dirección o nombre"
+          title={t("chrome.gotoDlg")}
           initial=""
-          placeholder="0x100004000 · _main · -[Clase selector] · sub_1000…"
+          placeholder={t("chrome.gotoPh")}
           onSubmit={async (v) => {
             await goTo(await api.resolve(v));
           }}
@@ -420,9 +493,9 @@ export function Dialogs() {
     case "rename":
       return (
         <PromptDialog
-          title={`Renombrar ${d.addr}`}
+          title={t("chrome.renameDlg", { addr: d.addr })}
           initial={d.current}
-          placeholder="nuevo nombre (vacío = restaurar)"
+          placeholder={t("chrome.renamePh")}
           onSubmit={async (v) => {
             await api.rename(d.addr, v);
             await refresh();
@@ -432,9 +505,9 @@ export function Dialogs() {
     case "comment":
       return (
         <PromptDialog
-          title={`Comentario en ${d.addr}`}
+          title={t("chrome.commentDlg", { addr: d.addr })}
           initial={d.current}
-          placeholder="texto (vacío = borrar)"
+          placeholder={t("chrome.commentPh")}
           onSubmit={async (v) => {
             await api.setComment(d.addr, v);
             await refresh();
@@ -445,5 +518,7 @@ export function Dialogs() {
       return <XrefsDialog addr={d.addr} />;
     case "export":
       return <ExportDialog />;
+    case "about":
+      return <AboutDialog />;
   }
 }

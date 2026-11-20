@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { api, errText, Pseudo } from "../ipc";
 import { useStore } from "../store";
+import { useT } from "../i18n";
 
 const KW = new Set(["if", "else", "while", "do", "for", "switch", "case", "break", "continue", "return", "goto", "void", "char", "int", "unsigned", "__int64", "__int128", "__int16", "__int8", "__fastcall", "_BYTE", "_WORD", "_DWORD", "_QWORD", "_OWORD", "__asm__"]);
 const TOKEN = /("(?:[^"\\]|\\.)*"|@"(?:[^"\\]|\\.)*"|\/\/.*$|\b0x[0-9a-fA-F]+\b|\b\d+\b|[A-Za-z_$][\w$.:]*|\[[+-]\[[^\]]*\]\]|.)/g;
@@ -26,6 +27,7 @@ function Highlight({ text }: { text: string }) {
 }
 
 export function PseudoTab() {
+  const t = useT();
   const view = useStore((s) => s.view);
   const rev = useStore((s) => s.rev);
   const selected = useStore((s) => s.selected);
@@ -53,16 +55,16 @@ export function PseudoTab() {
 
   const text = useMemo(() => code?.lines.map((l) => l.text).join("\n") ?? "", [code]);
 
-  if (!fn) return <div className="flex-1 grid place-items-center text-mut text-sm">Selecciona una función (desensamblado o lista) y pulsa F5.</div>;
+  if (!fn) return <div className="flex-1 grid place-items-center text-mut text-sm">{t("pseudo.empty")}</div>;
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex items-center gap-3 px-3 py-1.5 border-b border-line shrink-0 text-xs">
         <span className="mono text-fg truncate">{code?.signature ?? view?.name}</span>
         {busy && <span className="inline-block w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
-        {code && <span className="text-mut">{code.lines.length} líneas · {code.ms.toFixed(1)} ms</span>}
-        <span className="ml-auto text-mut">F5 / Tab: desensamblado</span>
+        {code && <span className="text-mut">{t("pseudo.lines", { n: code.lines.length, ms: code.ms.toFixed(1) })}</span>}
+        <span className="ml-auto text-mut">{t("pseudo.toggle")}</span>
         <button className="text-mut hover:text-acc" onClick={() => void navigator.clipboard.writeText(text)} disabled={!code}>
-          Copiar
+          {t("common.copy")}
         </button>
       </div>
       {err && <div className="m-3 p-2 rounded border border-line text-warn text-sm">{err}</div>}
