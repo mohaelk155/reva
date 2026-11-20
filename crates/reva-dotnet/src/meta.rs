@@ -40,7 +40,13 @@ impl Coded {
         match self {
             TypeDefOrRef => (2, &[0x02, 0x01, 0x1b]),
             HasConstant => (2, &[0x04, 0x08, 0x17]),
-            HasCustomAttribute => (5, &[0x06, 0x04, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x00, 0x0e, 0x17, 0x14, 0x11, 0x1a, 0x1b, 0x20, 0x23, 0x26, 0x27, 0x28, 0x2a, 0x2c, 0x2b]),
+            HasCustomAttribute => (
+                5,
+                &[
+                    0x06, 0x04, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x00, 0x0e, 0x17, 0x14, 0x11, 0x1a,
+                    0x1b, 0x20, 0x23, 0x26, 0x27, 0x28, 0x2a, 0x2c, 0x2b,
+                ],
+            ),
             HasFieldMarshal => (1, &[0x04, 0x08]),
             HasDeclSecurity => (2, &[0x02, 0x06, 0x20]),
             MemberRefParent => (3, &[0x02, 0x01, 0x1a, 0x06, 0x1b]),
@@ -66,8 +72,8 @@ impl Coded {
 }
 
 pub fn schema(t: u8) -> &'static [Col] {
-    use Col::*;
     use Coded::*;
+    use Col::*;
     match t {
         0x00 => &[U16, Str, Guid, Guid, Guid],
         0x01 => &[C(ResolutionScope), Str, Str],
@@ -119,10 +125,51 @@ pub fn schema(t: u8) -> &'static [Col] {
 }
 
 pub const TABLE_NAMES: [&str; 0x2d] = [
-    "Module", "TypeRef", "TypeDef", "FieldPtr", "Field", "MethodPtr", "MethodDef", "ParamPtr", "Param", "InterfaceImpl", "MemberRef", "Constant", "CustomAttribute",
-    "FieldMarshal", "DeclSecurity", "ClassLayout", "FieldLayout", "StandAloneSig", "EventMap", "EventPtr", "Event", "PropertyMap", "PropertyPtr", "Property",
-    "MethodSemantics", "MethodImpl", "ModuleRef", "TypeSpec", "ImplMap", "FieldRVA", "EncLog", "EncMap", "Assembly", "AssemblyProcessor", "AssemblyOS",
-    "AssemblyRef", "AssemblyRefProcessor", "AssemblyRefOS", "File", "ExportedType", "ManifestResource", "NestedClass", "GenericParam", "MethodSpec", "GenericParamConstraint",
+    "Module",
+    "TypeRef",
+    "TypeDef",
+    "FieldPtr",
+    "Field",
+    "MethodPtr",
+    "MethodDef",
+    "ParamPtr",
+    "Param",
+    "InterfaceImpl",
+    "MemberRef",
+    "Constant",
+    "CustomAttribute",
+    "FieldMarshal",
+    "DeclSecurity",
+    "ClassLayout",
+    "FieldLayout",
+    "StandAloneSig",
+    "EventMap",
+    "EventPtr",
+    "Event",
+    "PropertyMap",
+    "PropertyPtr",
+    "Property",
+    "MethodSemantics",
+    "MethodImpl",
+    "ModuleRef",
+    "TypeSpec",
+    "ImplMap",
+    "FieldRVA",
+    "EncLog",
+    "EncMap",
+    "Assembly",
+    "AssemblyProcessor",
+    "AssemblyOS",
+    "AssemblyRef",
+    "AssemblyRefProcessor",
+    "AssemblyRefOS",
+    "File",
+    "ExportedType",
+    "ManifestResource",
+    "NestedClass",
+    "GenericParam",
+    "MethodSpec",
+    "GenericParamConstraint",
 ];
 
 pub struct Table<'a> {
@@ -152,12 +199,15 @@ impl<'a> Metadata<'a> {
         }
         r.skip(8).ok_or("raíz truncada")?;
         let vlen = r.u32le().ok_or("raíz truncada")? as usize;
-        let version = String::from_utf8_lossy(r.bytes(vlen).ok_or("raíz truncada")?).trim_end_matches('\0').to_string();
+        let version = String::from_utf8_lossy(r.bytes(vlen).ok_or("raíz truncada")?)
+            .trim_end_matches('\0')
+            .to_string();
         r.skip(2).ok_or("raíz truncada")?;
         let n = r.u16le().ok_or("raíz truncada")?;
         let mut streams = Vec::new();
         let empty: &[u8] = &[];
-        let (mut strings, mut us, mut blob, mut guid, mut tabs) = (empty, empty, empty, empty, empty);
+        let (mut strings, mut us, mut blob, mut guid, mut tabs) =
+            (empty, empty, empty, empty, empty);
         let mut uncompressed = false;
         for _ in 0..n.min(16) {
             let off = r.u32le().ok_or("cabecera de stream truncada")? as usize;
@@ -189,7 +239,17 @@ impl<'a> Metadata<'a> {
                 _ => {}
             }
         }
-        let mut m = Metadata { version, strings, us, blob, guid, tables: (0..64).map(|_| None).collect(), uncompressed, streams, warnings: vec![] };
+        let mut m = Metadata {
+            version,
+            strings,
+            us,
+            blob,
+            guid,
+            tables: (0..64).map(|_| None).collect(),
+            uncompressed,
+            streams,
+            warnings: vec![],
+        };
         m.parse_tables(tabs)?;
         Ok(m)
     }
@@ -213,11 +273,26 @@ impl<'a> Metadata<'a> {
         let str_w = if heap & 1 != 0 { 4 } else { 2 };
         let guid_w = if heap & 2 != 0 { 4 } else { 2 };
         let blob_w = if heap & 4 != 0 { 4 } else { 2 };
-        let tw = |t: u8| if rows.get(usize::from(t)).copied().unwrap_or(0) > 0xffff { 4 } else { 2 };
+        let tw = |t: u8| {
+            if rows.get(usize::from(t)).copied().unwrap_or(0) > 0xffff {
+                4
+            } else {
+                2
+            }
+        };
         let cw = |c: Coded| {
             let (bits, tabs) = c.spec();
-            let max = tabs.iter().filter(|&&x| x != NONE).map(|&x| rows[usize::from(x)]).max().unwrap_or(0);
-            if max < (1 << (16 - bits)) { 2 } else { 4 }
+            let max = tabs
+                .iter()
+                .filter(|&&x| x != NONE)
+                .map(|&x| rows[usize::from(x)])
+                .max()
+                .unwrap_or(0);
+            if max < (1 << (16 - bits)) {
+                2
+            } else {
+                4
+            }
         };
         let mut pos = r.pos;
         for k in 0..64u8 {
@@ -226,7 +301,9 @@ impl<'a> Metadata<'a> {
             }
             let sch = schema(k);
             if sch.is_empty() {
-                self.warnings.push(format!("tabla desconocida {k:#x}: no se puede continuar con las siguientes"));
+                self.warnings.push(format!(
+                    "tabla desconocida {k:#x}: no se puede continuar con las siguientes"
+                ));
                 break;
             }
             let mut cols = Vec::new();
@@ -247,29 +324,46 @@ impl<'a> Metadata<'a> {
             let n = rows[usize::from(k)];
             let len = off.saturating_mul(n as usize);
             let data = t.get(pos..pos.saturating_add(len)).unwrap_or_else(|| {
-                self.warnings.push(format!("tabla {} truncada", TABLE_NAMES.get(usize::from(k)).unwrap_or(&"?")));
+                self.warnings.push(format!(
+                    "tabla {} truncada",
+                    TABLE_NAMES.get(usize::from(k)).unwrap_or(&"?")
+                ));
                 &[]
             });
             let rows_ok = if data.is_empty() && len > 0 { 0 } else { n };
-            self.tables[usize::from(k)] = Some(Table { rows: rows_ok, row_size: off, data, cols });
+            self.tables[usize::from(k)] = Some(Table {
+                rows: rows_ok,
+                row_size: off,
+                data,
+                cols,
+            });
             pos += len;
         }
         Ok(())
     }
 
     pub fn rows(&self, t: u8) -> u32 {
-        self.tables.get(usize::from(t)).and_then(Option::as_ref).map_or(0, |x| x.rows)
+        self.tables
+            .get(usize::from(t))
+            .and_then(Option::as_ref)
+            .map_or(0, |x| x.rows)
     }
 
     /// Valor de la columna `c` de la fila `row` (1-based).
     pub fn get(&self, t: u8, row: u32, c: usize) -> u32 {
-        let Some(Some(tab)) = self.tables.get(usize::from(t)) else { return 0 };
+        let Some(Some(tab)) = self.tables.get(usize::from(t)) else {
+            return 0;
+        };
         if row == 0 || row > tab.rows {
             return 0;
         }
-        let Some(&(o, w)) = tab.cols.get(c) else { return 0 };
+        let Some(&(o, w)) = tab.cols.get(c) else {
+            return 0;
+        };
         let base = (row as usize - 1) * tab.row_size + o;
-        let Some(b) = tab.data.get(base..base + w) else { return 0 };
+        let Some(b) = tab.data.get(base..base + w) else {
+            return 0;
+        };
         if w == 2 {
             u32::from(u16::from_le_bytes([b[0], b[1]]))
         } else {
@@ -283,7 +377,9 @@ impl<'a> Metadata<'a> {
 
     pub fn blob(&self, idx: u32) -> &'a [u8] {
         let mut r = Rd::at(self.blob, idx as usize);
-        let Some(n) = compressed(&mut r) else { return &[] };
+        let Some(n) = compressed(&mut r) else {
+            return &[];
+        };
         r.bytes(n as usize).unwrap_or(&[])
     }
 
@@ -291,7 +387,10 @@ impl<'a> Metadata<'a> {
         let mut r = Rd::at(self.us, idx as usize);
         let n = compressed(&mut r)? as usize;
         let b = r.bytes(n)?;
-        let u: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let u: Vec<u16> = b
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
         Some(String::from_utf16_lossy(&u))
     }
 
@@ -320,7 +419,10 @@ impl<'a> Metadata<'a> {
             let Some(n) = compressed(&mut r) else { break };
             let Some(b) = r.bytes(n as usize) else { break };
             if n > 1 {
-                let u: Vec<u16> = b[..b.len() - 1].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                let u: Vec<u16> = b[..b.len() - 1]
+                    .chunks_exact(2)
+                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                    .collect();
                 out.push((idx, String::from_utf16_lossy(&u)));
             }
         }
@@ -330,7 +432,11 @@ impl<'a> Metadata<'a> {
     /// Rango de filas hijo [start, end) para listas (FieldList, MethodList, ParamList…).
     pub fn list_range(&self, t: u8, row: u32, col: usize, child: u8) -> (u32, u32) {
         let start = self.get(t, row, col);
-        let end = if row < self.rows(t) { self.get(t, row + 1, col) } else { self.rows(child) + 1 };
+        let end = if row < self.rows(t) {
+            self.get(t, row + 1, col)
+        } else {
+            self.rows(child) + 1
+        };
         (start, end.max(start))
     }
 }
@@ -344,7 +450,9 @@ pub fn compressed(r: &mut Rd<'_>) -> Option<u32> {
         Some((u32::from(a & 0x3f) << 8) | u32::from(r.u8()?))
     } else if a & 0xe0 == 0xc0 {
         let (b, c, d) = (r.u8()?, r.u8()?, r.u8()?);
-        Some((u32::from(a & 0x1f) << 24) | (u32::from(b) << 16) | (u32::from(c) << 8) | u32::from(d))
+        Some(
+            (u32::from(a & 0x1f) << 24) | (u32::from(b) << 16) | (u32::from(c) << 8) | u32::from(d),
+        )
     } else {
         None
     }

@@ -7,7 +7,10 @@ use serde_json::{json, Value};
 use std::borrow::Cow;
 
 pub fn sniff(i: &Input) -> bool {
-    crate::is_native(&i.bytes) && crate::util::sections(&i.bytes).iter().any(|(n, _, _)| n == ".debug_info" || n.ends_with(",__debug_info"))
+    crate::is_native(&i.bytes)
+        && crate::util::sections(&i.bytes)
+            .iter()
+            .any(|(n, _, _)| n == ".debug_info" || n.ends_with(",__debug_info"))
 }
 
 fn lang(l: u16) -> &'static str {
@@ -49,7 +52,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             .map(Cow::Borrowed)
             .unwrap_or(Cow::Borrowed(&[]))
     };
-    let endian = if le { gimli::RunTimeEndian::Little } else { gimli::RunTimeEndian::Big };
+    let endian = if le {
+        gimli::RunTimeEndian::Little
+    } else {
+        gimli::RunTimeEndian::Big
+    };
     let load = |id: gimli::SectionId| -> Result<gimli::EndianSlice<'_, gimli::RunTimeEndian>, gimli::Error> {
         let data: &[u8] = match get(id.name()) {
             Cow::Borrowed(x) => x,
@@ -77,15 +84,24 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             continue;
         };
         let mut entries = unit.entries();
-        let Ok(Some((_, die))) = entries.next_dfs() else { continue };
+        let Ok(Some((_, die))) = entries.next_dfs() else {
+            continue;
+        };
         let attr_str = |a: gimli::DwAt| -> Option<String> {
             let v = die.attr_value(a).ok()??;
-            dwarf.attr_string(&unit, v).ok().map(|s| s.to_string_lossy().into_owned())
+            dwarf
+                .attr_string(&unit, v)
+                .ok()
+                .map(|s| s.to_string_lossy().into_owned())
         };
-        let language = die.attr_value(gimli::DW_AT_language).ok().flatten().and_then(|v| match v {
-            gimli::AttributeValue::Language(l) => Some(l.0),
-            _ => None,
-        });
+        let language = die
+            .attr_value(gimli::DW_AT_language)
+            .ok()
+            .flatten()
+            .and_then(|v| match v {
+                gimli::AttributeValue::Language(l) => Some(l.0),
+                _ => None,
+            });
         let dwo = attr_str(gimli::DW_AT_dwo_name).or_else(|| attr_str(gimli::DW_AT_GNU_dwo_name));
         units.push(json!({
             "offset": off,
@@ -98,21 +114,38 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             "dwo_name": dwo,
         }));
         if let Some(o) = off {
-            r = r.loc(Location::at_offset(o).path(".debug_info").fact(attr_str(gimli::DW_AT_name).unwrap_or_default()));
+            r = r.loc(
+                Location::at_offset(o)
+                    .path(".debug_info")
+                    .fact(attr_str(gimli::DW_AT_name).unwrap_or_default()),
+            );
         }
         if units.len() >= 20_000 {
-            r = r.limit("truncated", "más de 20000 unidades: se muestran las primeras");
+            r = r.limit(
+                "truncated",
+                "más de 20000 unidades: se muestran las primeras",
+            );
             break;
         }
     }
     if errors > 0 {
-        r = r.limit("parse_error", format!("{errors} unidades no se pudieron leer"));
+        r = r.limit(
+            "parse_error",
+            format!("{errors} unidades no se pudieron leer"),
+        );
     }
     if units.is_empty() {
-        r = r.limit("no_debug_info", "no hay .debug_info (binario sin DWARF o con debug info separada)");
+        r = r.limit(
+            "no_debug_info",
+            "no hay .debug_info (binario sin DWARF o con debug info separada)",
+        );
     }
     r.summary = format!("{} unidades de compilación DWARF", units.len());
-    r.coverage = if errors == 0 { Coverage::complete(units.len() as u64) } else { Coverage::unknown("errores al leer algunas unidades") };
+    r.coverage = if errors == 0 {
+        Coverage::complete(units.len() as u64)
+    } else {
+        Coverage::unknown("errores al leer algunas unidades")
+    };
     r.data = json!({ "units": units });
     Ok(r)
 }

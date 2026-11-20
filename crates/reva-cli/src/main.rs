@@ -20,6 +20,13 @@
 //! reva mcp      [fichero]                          (servidor MCP para Claude)
 //! reva emu      <fichero> <función|0xsitio> [args…] [--call] [--steps N]
 //! reva diff     <antiguo> <nuevo> [--format txt|md|html|json] [-o informe] [--func A[:B]]
+//! reva inspect  <fichero|carpeta> [--kind K] [--json]   (APK, .NET, WASM, firmware, capturas…)
+//! reva android | dotnet | web | firmware | capture <ruta> [--json]
+//! reva compare  <a> <b> [--behavior] [--func A[:B]]
+//! reva trace    <binario> path|build-path|feature|values|ui|graph|unknowns <arg> [--to B]
+//! reva evidence <binario> [--export bundle.json]
+//! reva mcp      [fichero] [--http --host 127.0.0.1 --port 8765 --allowed-hosts h1,h2]
+//! reva setup    [--agent claude-code] [--dry-run] [-y]
 //! ```
 
 use clap::{Parser, Subcommand};
@@ -66,9 +73,10 @@ macro_rules! errln {
 
 // Después de la macro para que el módulo pueda usar `outln!`.
 mod analysis;
+mod cmds;
 mod i18n_en;
-mod mcp;
 mod python;
+mod setup;
 
 #[derive(Parser)]
 #[command(
@@ -227,6 +235,164 @@ enum Cmd {
         file: Option<PathBuf>,
         #[arg(long)]
         arch: Option<String>,
+        /// Transporte HTTP (streamable HTTP en /mcp) en vez de stdio.
+        #[arg(long)]
+        http: bool,
+        /// Interfaz de escucha (por defecto solo loopback).
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, default_value_t = 8765)]
+        port: u16,
+        /// Hosts permitidos (obligatorio fuera de loopback), separados por comas.
+        #[arg(long, value_delimiter = ',')]
+        allowed_hosts: Vec<String>,
+    },
+    /// Inspecciona cualquier fichero o carpeta (APK, .NET, WASM, firmware, capturas, Electron…).
+    Inspect {
+        path: PathBuf,
+        /// Fuerza el formato (ver `reva inspect --list x`).
+        #[arg(long)]
+        kind: Option<String>,
+        /// Lista los formatos disponibles.
+        #[arg(long)]
+        list: bool,
+        #[arg(long)]
+        json: bool,
+        /// Sin recortar listas largas.
+        #[arg(long)]
+        full: bool,
+    },
+    /// Análisis Android (APK/DEX): manifiesto, DEX, APIs sensibles, JNI; --method para un método.
+    Android {
+        path: PathBuf,
+        #[arg(long, allow_hyphen_values = true)]
+        method: Option<String>,
+        /// Descompila con JADX (si está instalado) a esta carpeta.
+        #[arg(long)]
+        jadx: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Ensamblado .NET: metadatos, P/Invoke, deps nativas; --method para el CIL.
+    Dotnet {
+        path: PathBuf,
+        #[arg(long)]
+        method: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// App JavaScript/Electron (carpeta, app.asar o .js).
+    Web {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Firmware: regiones, entropía, handoff; --extract para extraer.
+    Firmware {
+        path: PathBuf,
+        #[arg(long)]
+        extract: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Capturas: pcap/pcapng, HAR, SAZ, sigrok, strace, Procmon CSV (--tshark para estadísticas extra).
+    Capture {
+        path: PathBuf,
+        #[arg(long)]
+        tshark: bool,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Plan de captura de proceso acotada (no ejecuta nada).
+    CapturePlan {
+        target: String,
+        #[arg(long, default_value = "linux")]
+        platform: String,
+        #[arg(long, default_value_t = 60)]
+        seconds: u32,
+        #[arg(long, value_delimiter = ',')]
+        focus: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compara dos artefactos (o, con --behavior, dos binarios nativos por comportamiento).
+    Compare {
+        a: PathBuf,
+        b: PathBuf,
+        #[arg(long)]
+        kind: Option<String>,
+        /// Cambios de comportamiento entre dos binarios nativos.
+        #[arg(long)]
+        behavior: bool,
+        /// Compara dos funciones: A[:B].
+        #[arg(long)]
+        func: Option<String>,
+        #[arg(long)]
+        arch: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Trazas sobre un binario nativo: path, build-path, feature, values, ui, graph, unknowns.
+    Trace {
+        file: PathBuf,
+        /// path | build-path | feature | values | ui | graph | unknowns
+        mode: String,
+        /// Origen/objetivo/consulta según el modo.
+        #[arg(allow_hyphen_values = true)]
+        what: Option<String>,
+        /// Destino (modo path).
+        #[arg(long, allow_hyphen_values = true)]
+        to: Option<String>,
+        #[arg(long, default_value_t = 3)]
+        depth: usize,
+        /// Sin emulación (modo values).
+        #[arg(long)]
+        no_emu: bool,
+        #[arg(long)]
+        arch: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Evidencias guardadas de un fichero (y exportación a JSON).
+    Evidence {
+        file: PathBuf,
+        #[arg(long)]
+        arch: Option<String>,
+        #[arg(long)]
+        export: Option<PathBuf>,
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+    },
+    /// Proveedores externos (IDA, Ghidra, Hopper, Rizin, objdump) y herramientas opcionales.
+    Providers {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Configura Reva como servidor MCP en tus agentes (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI).
+    Setup {
+        /// Solo este agente (claude-code, claude-desktop, cursor, codex, gemini).
+        #[arg(long)]
+        agent: Vec<String>,
+        /// Muestra los cambios sin escribir nada.
+        #[arg(long)]
+        dry_run: bool,
+        /// No pide confirmación.
+        #[arg(long, short = 'y')]
+        yes: bool,
     },
     /// Emula una función ARM64 (o, con --call, la llamada de un sitio con sus argumentos reales).
     Emu {
@@ -641,7 +807,120 @@ fn run(cli: Cli) -> R<()> {
             args,
             arch,
         } => python::script(&file, arch.as_deref(), &script, &args),
-        Cmd::Mcp { file, arch } => mcp::serve(file.as_deref(), arch.as_deref()),
+        Cmd::Mcp {
+            file,
+            arch,
+            http,
+            host,
+            port,
+            allowed_hosts,
+        } => {
+            let lang = reva_core::i18n::current();
+            if http {
+                reva_mcp::http::serve(reva_mcp::http::Config {
+                    host,
+                    port,
+                    allowed_hosts,
+                    lang,
+                    file,
+                    arch,
+                })
+            } else {
+                reva_mcp::serve_stdio(file.as_deref(), arch.as_deref(), lang)
+            }
+        }
+        Cmd::Inspect {
+            path,
+            kind,
+            list,
+            json,
+            full,
+        } => cmds::inspect(&path, kind.as_deref(), list, json, full),
+        Cmd::Android {
+            path,
+            method,
+            jadx,
+            json,
+            full,
+        } => cmds::android(&path, method.as_deref(), jadx.as_deref(), json, full),
+        Cmd::Dotnet {
+            path,
+            method,
+            json,
+            full,
+        } => cmds::dotnet(&path, method.as_deref(), json, full),
+        Cmd::Web { path, json, full } => cmds::show(&reva_web::analyze_path(&path)?, json, full),
+        Cmd::Firmware {
+            path,
+            extract,
+            json,
+            full,
+        } => cmds::firmware(&path, extract.as_deref(), json, full),
+        Cmd::Capture {
+            path,
+            tshark,
+            json,
+            full,
+        } => cmds::capture(&path, tshark, json, full),
+        Cmd::CapturePlan {
+            target,
+            platform,
+            seconds,
+            focus,
+            json,
+        } => cmds::capture_plan(&target, &platform, seconds, &focus, json),
+        Cmd::Compare {
+            a,
+            b,
+            kind,
+            behavior,
+            func,
+            arch,
+            json,
+            full,
+        } => cmds::compare(
+            &a,
+            &b,
+            kind.as_deref(),
+            behavior,
+            func.as_deref(),
+            arch.as_deref(),
+            json,
+            full,
+        ),
+        Cmd::Trace {
+            file,
+            mode,
+            what,
+            to,
+            depth,
+            no_emu,
+            arch,
+            json,
+            full,
+        } => cmds::trace(
+            &file,
+            arch.as_deref(),
+            &mode,
+            what.as_deref(),
+            to.as_deref(),
+            depth,
+            !no_emu,
+            json,
+            full,
+        ),
+        Cmd::Evidence {
+            file,
+            arch,
+            export,
+            limit,
+        } => cmds::evidence(&file, arch.as_deref(), export.as_deref(), limit),
+        Cmd::Providers { json } => cmds::providers(json),
+        Cmd::Setup {
+            agent,
+            dry_run,
+            yes,
+        } => setup::run(&agent, dry_run, yes),
         Cmd::Emu {
             file,
             target,

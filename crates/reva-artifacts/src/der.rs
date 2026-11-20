@@ -30,7 +30,14 @@ pub fn tlv(b: &[u8]) -> Option<(Tlv<'_>, &[u8])> {
     };
     let end = hdr.checked_add(len)?;
     let body = b.get(hdr..end)?;
-    Some((Tlv { tag, body, raw: b.get(..end)? }, b.get(end..)?))
+    Some((
+        Tlv {
+            tag,
+            body,
+            raw: b.get(..end)?,
+        },
+        b.get(end..)?,
+    ))
 }
 
 /// Hijos de un TLV construido (SEQUENCE, SET, [n]).
@@ -59,7 +66,13 @@ pub fn oid(b: &[u8]) -> String {
         v = (v << 7) | u64::from(c & 0x7f);
         if c & 0x80 == 0 {
             if i == 0 || parts.is_empty() {
-                let (a, bb) = if v < 40 { (0, v) } else if v < 80 { (1, v - 40) } else { (2, v - 80) };
+                let (a, bb) = if v < 40 {
+                    (0, v)
+                } else if v < 80 {
+                    (1, v - 40)
+                } else {
+                    (2, v - 80)
+                };
                 parts.push(a);
                 parts.push(bb);
             } else {
@@ -68,7 +81,11 @@ pub fn oid(b: &[u8]) -> String {
             v = 0;
         }
     }
-    parts.iter().map(u64::to_string).collect::<Vec<_>>().join(".")
+    parts
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 pub fn oid_name(o: &str) -> &str {
@@ -108,7 +125,11 @@ fn string_value(t: &Tlv) -> String {
     match t.tag {
         0x1e => {
             // BMPString (UTF-16BE)
-            let u: Vec<u16> = t.body.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+            let u: Vec<u16> = t
+                .body
+                .chunks_exact(2)
+                .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                .collect();
             String::from_utf16_lossy(&u)
         }
         _ => String::from_utf8_lossy(t.body).into_owned(),
@@ -134,9 +155,15 @@ fn time(t: &Tlv) -> String {
     // UTCTime YYMMDDhhmmssZ o GeneralizedTime YYYYMMDDhhmmssZ
     let (y, rest) = if t.tag == 0x17 && s.len() >= 12 {
         let yy: u32 = s.get(..2).and_then(|x| x.parse().ok()).unwrap_or(0);
-        (if yy >= 50 { 1900 + yy } else { 2000 + yy }, s.get(2..).unwrap_or(""))
+        (
+            if yy >= 50 { 1900 + yy } else { 2000 + yy },
+            s.get(2..).unwrap_or(""),
+        )
     } else if s.len() >= 14 {
-        (s.get(..4).and_then(|x| x.parse().ok()).unwrap_or(0), s.get(4..).unwrap_or(""))
+        (
+            s.get(..4).and_then(|x| x.parse().ok()).unwrap_or(0),
+            s.get(4..).unwrap_or(""),
+        )
     } else {
         return s;
     };
@@ -163,7 +190,14 @@ pub fn cert(der: &[u8]) -> Option<Cert> {
     let (top, _) = tlv(der)?;
     let parts = children(top.body);
     let tbs = parts.first()?;
-    let alg = parts.get(1).and_then(|a| children(a.body).first().map(|o| oid_name(&oid(o.body)).to_string())).unwrap_or_default();
+    let alg = parts
+        .get(1)
+        .and_then(|a| {
+            children(a.body)
+                .first()
+                .map(|o| oid_name(&oid(o.body)).to_string())
+        })
+        .unwrap_or_default();
     let mut f = children(tbs.body).into_iter();
     let mut first = f.next()?;
     if first.tag == 0xa0 {
@@ -177,7 +211,11 @@ pub fn cert(der: &[u8]) -> Option<Cert> {
     let spki = f.next()?;
     let pk_alg = children(spki.body)
         .first()
-        .and_then(|a| children(a.body).first().map(|o| oid_name(&oid(o.body)).to_string()))
+        .and_then(|a| {
+            children(a.body)
+                .first()
+                .map(|o| oid_name(&oid(o.body)).to_string())
+        })
         .unwrap_or_default();
     Some(Cert {
         self_signed: subject == issuer,
@@ -217,11 +255,18 @@ pub fn signed_data(der: &[u8]) -> Option<SignedData> {
     let _version = it.next()?;
     let digest_algorithms: Vec<String> = children(it.next()?.body)
         .iter()
-        .filter_map(|a| children(a.body).first().map(|o| oid_name(&oid(o.body)).to_string()))
+        .filter_map(|a| {
+            children(a.body)
+                .first()
+                .map(|o| oid_name(&oid(o.body)).to_string())
+        })
         .collect();
     let content = it.next()?;
     let cparts = children(content.body);
-    let content_type = cparts.first().map(|o| oid_name(&oid(o.body)).to_string()).unwrap_or_default();
+    let content_type = cparts
+        .first()
+        .map(|o| oid_name(&oid(o.body)).to_string())
+        .unwrap_or_default();
     // SpcIndirectDataContent: … DigestInfo { AlgorithmIdentifier, OCTET STRING digest }
     let mut authenticode_digest = None;
     if content_type == "SpcIndirectDataContent" {
@@ -229,8 +274,18 @@ pub fn signed_data(der: &[u8]) -> Option<SignedData> {
             let f = children(inner.body);
             if let Some(di) = f.get(1) {
                 let d = children(di.body);
-                let alg = d.first().and_then(|a| children(a.body).first().map(|o| oid_name(&oid(o.body)).to_string())).unwrap_or_default();
-                let dig = d.get(1).map(|x| crate::util::hex(x.body)).unwrap_or_default();
+                let alg = d
+                    .first()
+                    .and_then(|a| {
+                        children(a.body)
+                            .first()
+                            .map(|o| oid_name(&oid(o.body)).to_string())
+                    })
+                    .unwrap_or_default();
+                let dig = d
+                    .get(1)
+                    .map(|x| crate::util::hex(x.body))
+                    .unwrap_or_default();
                 authenticode_digest = Some((alg, dig));
             }
         }
@@ -253,11 +308,20 @@ pub fn signed_data(der: &[u8]) -> Option<SignedData> {
                 has_timestamp = signers.iter().any(|s| {
                     let txt = crate::util::hex(s.body);
                     // OIDs de sello de tiempo (unauthenticated attributes)
-                    txt.contains("2b0601040182370303") || txt.contains("2a864886f70d010906") || txt.contains("2a864886f70d0109100e")
+                    txt.contains("2b0601040182370303")
+                        || txt.contains("2a864886f70d010906")
+                        || txt.contains("2a864886f70d0109100e")
                 });
             }
             _ => {}
         }
     }
-    Some(SignedData { content_type, digest_algorithms, certificates, signer_count, authenticode_digest, has_timestamp })
+    Some(SignedData {
+        content_type,
+        digest_algorithms,
+        certificates,
+        signer_count,
+        authenticode_digest,
+        has_timestamp,
+    })
 }

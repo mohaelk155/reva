@@ -23,13 +23,57 @@ fn main() {
     }
     let (v, l) = reva_dotnet::describe(&img, 20000);
     println!("{:?} ms={}", l, t.elapsed().as_millis());
-    for k in ["runtime_version", "flags", "assembly", "module", "attributes", "assembly_refs", "module_refs", "native_dependencies", "obfuscation", "resources", "table_rows"] {
+    for k in [
+        "runtime_version",
+        "flags",
+        "assembly",
+        "module",
+        "attributes",
+        "assembly_refs",
+        "module_refs",
+        "native_dependencies",
+        "obfuscation",
+        "resources",
+        "table_rows",
+    ] {
         println!("{k}: {}", v[k]);
     }
-    println!("pinvoke[0..3]: {}", serde_json::to_string(&v["pinvoke"].as_array().map(|x| x.iter().take(3).collect::<Vec<_>>())).unwrap_or_default());
-    println!("types[0..4]: {}", serde_json::to_string(&v["types"].as_array().map(|x| x.iter().take(4).collect::<Vec<_>>())).unwrap_or_default());
-    println!("methods[0..4]: {}", serde_json::to_string(&v["methods"].as_array().map(|x| x.iter().take(4).collect::<Vec<_>>())).unwrap_or_default());
-    println!("us[0..8]: {}", serde_json::to_string(&v["user_strings"].as_array().map(|x| x.iter().take(8).collect::<Vec<_>>())).unwrap_or_default());
+    println!(
+        "pinvoke[0..3]: {}",
+        serde_json::to_string(
+            &v["pinvoke"]
+                .as_array()
+                .map(|x| x.iter().take(3).collect::<Vec<_>>())
+        )
+        .unwrap_or_default()
+    );
+    println!(
+        "types[0..4]: {}",
+        serde_json::to_string(
+            &v["types"]
+                .as_array()
+                .map(|x| x.iter().take(4).collect::<Vec<_>>())
+        )
+        .unwrap_or_default()
+    );
+    println!(
+        "methods[0..4]: {}",
+        serde_json::to_string(
+            &v["methods"]
+                .as_array()
+                .map(|x| x.iter().take(4).collect::<Vec<_>>())
+        )
+        .unwrap_or_default()
+    );
+    println!(
+        "us[0..8]: {}",
+        serde_json::to_string(
+            &v["user_strings"]
+                .as_array()
+                .map(|x| x.iter().take(8).collect::<Vec<_>>())
+        )
+        .unwrap_or_default()
+    );
     let e = reva_dotnet::call_edges(&img, 100000);
     println!("edges {} ms={}", e.len(), t.elapsed().as_millis());
 }

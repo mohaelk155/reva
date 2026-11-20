@@ -4,7 +4,14 @@ use reva_artifacts::util::{is_zip, read_zip};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-const SENSITIVE_HEADERS: &[&str] = &["authorization", "cookie", "set-cookie", "x-api-key", "x-auth-token", "proxy-authorization"];
+const SENSITIVE_HEADERS: &[&str] = &[
+    "authorization",
+    "cookie",
+    "set-cookie",
+    "x-api-key",
+    "x-auth-token",
+    "proxy-authorization",
+];
 
 fn redact(name: &str, value: &str) -> String {
     if SENSITIVE_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
@@ -19,8 +26,15 @@ fn redact(name: &str, value: &str) -> String {
 fn split_url(u: &str) -> (String, String, Vec<String>) {
     let rest = u.split_once("://").map_or(u, |(_, r)| r);
     let (hostpath, query) = rest.split_once('?').unwrap_or((rest, ""));
-    let (host, path) = hostpath.split_once('/').map_or((hostpath, "/".to_string()), |(h, p)| (h, format!("/{p}")));
-    let keys = query.split('&').filter_map(|kv| kv.split('=').next()).filter(|k| !k.is_empty()).map(str::to_string).collect();
+    let (host, path) = hostpath
+        .split_once('/')
+        .map_or((hostpath, "/".to_string()), |(h, p)| (h, format!("/{p}")));
+    let keys = query
+        .split('&')
+        .filter_map(|kv| kv.split('=').next())
+        .filter(|k| !k.is_empty())
+        .map(str::to_string)
+        .collect();
     (host.to_string(), path, keys)
 }
 
@@ -28,8 +42,14 @@ fn split_url(u: &str) -> (String, String, Vec<String>) {
 fn template(path: &str) -> String {
     path.split('/')
         .map(|seg| {
-            let is_id = !seg.is_empty() && (seg.chars().all(|c| c.is_ascii_digit()) || (seg.len() >= 16 && seg.chars().all(|c| c.is_ascii_hexdigit() || c == '-')));
-            if is_id { "{id}" } else { seg }
+            let is_id = !seg.is_empty()
+                && (seg.chars().all(|c| c.is_ascii_digit())
+                    || (seg.len() >= 16 && seg.chars().all(|c| c.is_ascii_hexdigit() || c == '-')));
+            if is_id {
+                "{id}"
+            } else {
+                seg
+            }
         })
         .collect::<Vec<_>>()
         .join("/")
@@ -49,31 +69,61 @@ pub struct Exchange {
 pub fn parse_har(b: &[u8]) -> Result<(Vec<Exchange>, Value), String> {
     let v: Value = serde_json::from_slice(b).map_err(|e| format!("HAR no es JSON válido: {e}"))?;
     let log = v.get("log").ok_or("HAR sin objeto log")?;
-    let entries = log.get("entries").and_then(Value::as_array).ok_or("HAR sin entries")?;
+    let entries = log
+        .get("entries")
+        .and_then(Value::as_array)
+        .ok_or("HAR sin entries")?;
     let ex = entries
         .iter()
         .map(|e| Exchange {
             method: e["request"]["method"].as_str().unwrap_or("?").to_string(),
             url: e["request"]["url"].as_str().unwrap_or("").to_string(),
             status: e["response"]["status"].as_i64().unwrap_or(0),
-            mime: e["response"]["content"]["mimeType"].as_str().unwrap_or("").to_string(),
-            req_headers: e["request"]["headers"].as_array().map(|h| h.iter().map(|x| (x["name"].as_str().unwrap_or("").to_string(), x["value"].as_str().unwrap_or("").to_string())).collect()).unwrap_or_default(),
+            mime: e["response"]["content"]["mimeType"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+            req_headers: e["request"]["headers"]
+                .as_array()
+                .map(|h| {
+                    h.iter()
+                        .map(|x| {
+                            (
+                                x["name"].as_str().unwrap_or("").to_string(),
+                                x["value"].as_str().unwrap_or("").to_string(),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             resp_size: e["response"]["content"]["size"].as_i64().unwrap_or(-1),
             time_ms: e["time"].as_f64().unwrap_or(0.0),
             started: e["startedDateTime"].as_str().unwrap_or("").to_string(),
         })
         .collect();
-    Ok((ex, json!({ "creator": log["creator"], "browser": log["browser"], "pages": log["pages"].as_array().map_or(0, Vec::len) })))
+    Ok((
+        ex,
+        json!({ "creator": log["creator"], "browser": log["browser"], "pages": log["pages"].as_array().map_or(0, Vec::len) }),
+    ))
 }
 
 pub fn parse_saz(b: &[u8]) -> Result<(Vec<Exchange>, Value), String> {
     if !is_zip(b) {
         return Err("SAZ no es un ZIP".into());
     }
-    let files = read_zip(b, &|n| n.starts_with("raw/") && (n.ends_with("_c.txt") || n.ends_with("_s.txt") || n.ends_with("_m.xml")), 32 << 20)?;
+    let files = read_zip(
+        b,
+        &|n| {
+            n.starts_with("raw/")
+                && (n.ends_with("_c.txt") || n.ends_with("_s.txt") || n.ends_with("_m.xml"))
+        },
+        32 << 20,
+    )?;
     let mut by_id: BTreeMap<String, (Option<Vec<u8>>, Option<Vec<u8>>)> = BTreeMap::new();
     for f in files {
-        let Some(name) = f.name.strip_prefix("raw/") else { continue };
+        let Some(name) = f.name.strip_prefix("raw/") else {
+            continue;
+        };
         let (id, kind) = name.split_once('_').unwrap_or((name, ""));
         let e = by_id.entry(id.to_string()).or_default();
         match kind {
@@ -91,24 +141,59 @@ pub fn parse_saz(b: &[u8]) -> Result<(Vec<Exchange>, Value), String> {
         let mut it = first.split(' ');
         let method = it.next().unwrap_or("?").to_string();
         let target = it.next().unwrap_or("").to_string();
-        let headers: Vec<(String, String)> = lines.take_while(|l| !l.is_empty()).filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_string(), v.trim().to_string())).collect();
-        let host = headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("host")).map(|(_, v)| v.clone()).unwrap_or_default();
-        let url = if target.starts_with("http") { target } else if method == "CONNECT" { format!("https://{target}") } else { format!("http://{host}{target}") };
+        let headers: Vec<(String, String)> = lines
+            .take_while(|l| !l.is_empty())
+            .filter_map(|l| l.split_once(':'))
+            .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
+            .collect();
+        let host = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("host"))
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default();
+        let url = if target.starts_with("http") {
+            target
+        } else if method == "CONNECT" {
+            format!("https://{target}")
+        } else {
+            format!("http://{host}{target}")
+        };
         let (status, mime, size) = s.as_ref().map_or((0, String::new(), -1), |s| {
             let t = String::from_utf8_lossy(&s[..s.len().min(64 << 10)]).into_owned();
-            let st = t.split(' ').nth(1).and_then(|x| x.parse().ok()).unwrap_or(0);
-            let mime = t.split("\r\n").find_map(|l| l.split_once(':').filter(|(k, _)| k.eq_ignore_ascii_case("content-type")).map(|(_, v)| v.trim().to_string())).unwrap_or_default();
+            let st = t
+                .split(' ')
+                .nth(1)
+                .and_then(|x| x.parse().ok())
+                .unwrap_or(0);
+            let mime = t
+                .split("\r\n")
+                .find_map(|l| {
+                    l.split_once(':')
+                        .filter(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+                        .map(|(_, v)| v.trim().to_string())
+                })
+                .unwrap_or_default();
             let body = reva_artifacts::util::find(s, b"\r\n\r\n").map_or(0, |p| s.len() - p - 4);
             (st, mime, body as i64)
         });
-        ex.push(Exchange { method, url, status, mime, req_headers: headers, resp_size: size, time_ms: 0.0, started: String::new() });
+        ex.push(Exchange {
+            method,
+            url,
+            status,
+            mime,
+            req_headers: headers,
+            resp_size: size,
+            time_ms: 0.0,
+            started: String::new(),
+        });
     }
     Ok((ex, json!({ "tool": "Fiddler" })))
 }
 
 pub fn summarize(ex: &[Exchange], meta: Value) -> Value {
     let mut hosts: BTreeMap<String, u64> = BTreeMap::new();
-    let mut endpoints: BTreeMap<(String, String, String), (u64, Vec<i64>, Vec<String>)> = BTreeMap::new();
+    let mut endpoints: BTreeMap<(String, String, String), (u64, Vec<i64>, Vec<String>)> =
+        BTreeMap::new();
     let mut auth = Vec::new();
     let mut insecure = Vec::new();
     for e in ex {
@@ -130,7 +215,10 @@ pub fn summarize(ex: &[Exchange], meta: Value) -> Value {
                 auth.push(json!({ "url": e.url, "header": n, "value": redact(n, v) }));
             }
         }
-        if e.url.starts_with("http://") && !host.starts_with("localhost") && !host.starts_with("127.") {
+        if e.url.starts_with("http://")
+            && !host.starts_with("localhost")
+            && !host.starts_with("127.")
+        {
             insecure.push(e.url.clone());
         }
     }

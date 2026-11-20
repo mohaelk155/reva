@@ -7,7 +7,9 @@ use serde_json::{json, Value};
 
 pub fn sniff(i: &Input) -> bool {
     let head = i.bytes.get(..i.bytes.len().min(4096)).unwrap_or(&[]);
-    head.starts_with(b"{") && (crate::util::find(head, b"\"bug_type\"").is_some() || crate::util::find(head, b"\"incident_id\"").is_some())
+    head.starts_with(b"{")
+        && (crate::util::find(head, b"\"bug_type\"").is_some()
+            || crate::util::find(head, b"\"incident_id\"").is_some())
 }
 
 /// Clasificación del crash a partir de excepción/señal/terminación.
@@ -37,12 +39,16 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let text = String::from_utf8_lossy(&i.bytes);
     // Línea 1: cabecera JSON; resto: cuerpo JSON.
     let (head_txt, body_txt) = text.split_once('\n').unwrap_or((&text, ""));
-    let header: Value = serde_json::from_str(head_txt.trim()).map_err(|e| format!("cabecera .ips no es JSON: {e}"))?;
+    let header: Value = serde_json::from_str(head_txt.trim())
+        .map_err(|e| format!("cabecera .ips no es JSON: {e}"))?;
     let mut rep = Report::new("ips_crash", "", Value::Null);
     let body: Value = match serde_json::from_str(body_txt.trim()) {
         Ok(v) => v,
         Err(e) => {
-            rep = rep.limit("legacy_body", format!("el cuerpo no es JSON (formato de crash antiguo o truncado): {e}"));
+            rep = rep.limit(
+                "legacy_body",
+                format!("el cuerpo no es JSON (formato de crash antiguo o truncado): {e}"),
+            );
             Value::Null
         }
     };
@@ -79,7 +85,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         .unwrap_or_default();
     // Registros del hilo que falla.
     let mut regs = serde_json::Map::new();
-    if let Some(ts) = body["threads"].as_array().and_then(|ts| ts.iter().find(|t| t["triggered"].as_bool() == Some(true)).or_else(|| faulting.and_then(|f| ts.get(f as usize)))) {
+    if let Some(ts) = body["threads"].as_array().and_then(|ts| {
+        ts.iter()
+            .find(|t| t["triggered"].as_bool() == Some(true))
+            .or_else(|| faulting.and_then(|f| ts.get(f as usize)))
+    }) {
         let st = &ts["threadState"];
         if let Some(x) = st["x"].as_array() {
             for (k, v) in x.iter().enumerate() {
@@ -88,21 +98,36 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
                 }
             }
         }
-        for r in ["pc", "lr", "sp", "fp", "far", "esr", "cpsr", "rip", "rsp", "rbp"] {
+        for r in [
+            "pc", "lr", "sp", "fp", "far", "esr", "cpsr", "rip", "rsp", "rbp",
+        ] {
             if let Some(n) = st[r]["value"].as_u64() {
                 regs.insert(r.into(), json!(format!("{n:#x}")));
             }
         }
     }
     let (class, why) = classify(&body);
-    let app = header["app_name"].as_str().or(body["procName"].as_str()).unwrap_or("?").to_string();
-    let top = threads.iter().find(|t| t["triggered"] == json!(true)).and_then(|t| t["frames"].get(0)).cloned();
+    let app = header["app_name"]
+        .as_str()
+        .or(body["procName"].as_str())
+        .unwrap_or("?")
+        .to_string();
+    let top = threads
+        .iter()
+        .find(|t| t["triggered"] == json!(true))
+        .and_then(|t| t["frames"].get(0))
+        .cloned();
     if let Some(t) = &top {
-        let mut l = Location::file(t["image"].as_str().unwrap_or("?")).fact(format!("frame 0 {}", t["symbol"].as_str().unwrap_or("")));
+        let mut l = Location::file(t["image"].as_str().unwrap_or("?"))
+            .fact(format!("frame 0 {}", t["symbol"].as_str().unwrap_or("")));
         l.address = t["address"].as_str().map(str::to_string);
         rep = rep.loc(l);
     }
-    rep.summary = format!("{app}: {} ({}) — {class}", body["exception"]["type"].as_str().unwrap_or("?"), body["exception"]["signal"].as_str().unwrap_or("?"));
+    rep.summary = format!(
+        "{app}: {} ({}) — {class}",
+        body["exception"]["type"].as_str().unwrap_or("?"),
+        body["exception"]["signal"].as_str().unwrap_or("?")
+    );
     rep.data = json!({
         "header": { "app_name": header["app_name"], "bundle_id": header["bundleID"], "app_version": header["app_version"], "build_version": header["build_version"], "os_version": header["os_version"], "timestamp": header["timestamp"], "incident_id": header["incident_id"], "bug_type": header["bug_type"] },
         "process": { "name": body["procName"], "path": body["procPath"], "pid": body["pid"], "parent": body["parentProc"], "cpu": body["cpuType"], "model": body["modelCode"] },

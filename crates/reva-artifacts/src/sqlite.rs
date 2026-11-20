@@ -43,7 +43,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let freelist = h.u32be().unwrap_or(0);
     let mut rep = Report::new("sqlite", "", Value::Null);
     // Abrimos una copia temporal en solo lectura (rusqlite necesita fichero o memoria deserializada).
-    let tmp = std::env::temp_dir().join(format!("reva-sqlite-{}-{}.db", std::process::id(), crate::util::sha256(b).get(..12).unwrap_or("x")));
+    let tmp = std::env::temp_dir().join(format!(
+        "reva-sqlite-{}-{}.db",
+        std::process::id(),
+        crate::util::sha256(b).get(..12).unwrap_or("x")
+    ));
     let path = match &i.path {
         Some(p) => p.clone(),
         None => {
@@ -51,25 +55,38 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             tmp.clone()
         }
     };
-    let uri = format!("file:{}?mode=ro&immutable=1", path.to_string_lossy().replace('\\', "/").replace('?', "%3f").replace('#', "%23"));
-    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let uri = format!(
+        "file:{}?mode=ro&immutable=1",
+        path.to_string_lossy()
+            .replace('\\', "/")
+            .replace('?', "%3f")
+            .replace('#', "%23")
+    );
+    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+        | rusqlite::OpenFlags::SQLITE_OPEN_URI
+        | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let mut tables = Vec::new();
     let mut objects = Vec::new();
     match rusqlite::Connection::open_with_flags(&uri, flags) {
         Ok(c) => {
             let rows: Vec<(String, String, String, Option<String>)> = c
                 .prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")
-                .and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect())
+                .and_then(|mut st| {
+                    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+                        .collect()
+                })
                 .unwrap_or_default();
             for (ty, name, tbl, sql) in &rows {
                 objects.push(json!({ "type": ty, "name": name, "table": tbl, "sql": sql }));
                 if ty == "table" {
                     let q = name.replace('"', "\"\"");
-                    let count: Option<i64> = if name.starts_with("sqlite_") && name != "sqlite_sequence" {
-                        None
-                    } else {
-                        c.query_row(&format!("SELECT count(*) FROM \"{q}\""), [], |r| r.get(0)).ok()
-                    };
+                    let count: Option<i64> =
+                        if name.starts_with("sqlite_") && name != "sqlite_sequence" {
+                            None
+                        } else {
+                            c.query_row(&format!("SELECT count(*) FROM \"{q}\""), [], |r| r.get(0))
+                                .ok()
+                        };
                     let cols: Vec<Value> = c
                         .prepare(&format!("PRAGMA table_info(\"{q}\")"))
                         .and_then(|mut st| {
@@ -77,15 +94,25 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    if count.is_none() && sql.as_deref().is_some_and(|s| s.to_ascii_uppercase().contains("VIRTUAL")) {
-                        rep = rep.limit("virtual_table", format!("{name}: tabla virtual (módulo puede no estar disponible)"));
+                    if count.is_none()
+                        && sql
+                            .as_deref()
+                            .is_some_and(|s| s.to_ascii_uppercase().contains("VIRTUAL"))
+                    {
+                        rep = rep.limit(
+                            "virtual_table",
+                            format!("{name}: tabla virtual (módulo puede no estar disponible)"),
+                        );
                     }
                     tables.push(json!({ "name": name, "rows": count, "columns": cols }));
                 }
             }
         }
         Err(e) => {
-            rep = rep.limit("open_failed", format!("no se pudo abrir con SQLite: {e}; solo se muestra la cabecera"));
+            rep = rep.limit(
+                "open_failed",
+                format!("no se pudo abrir con SQLite: {e}; solo se muestra la cabecera"),
+            );
         }
     }
     if i.path.is_none() {
@@ -100,7 +127,12 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         rep = rep.limit("wal_present", "existe un fichero -wal: se lee en modo inmutable y los cambios pendientes del WAL no se incluyen");
     }
     rep = rep.loc(Location::at_offset(0).fact("cabecera SQLite"));
-    rep.summary = format!("SQLite {}: {} tablas, {} objetos, página {page_size} B × {pages}", sqlite_ver_str(sqlite_ver), tables.len(), objects.len());
+    rep.summary = format!(
+        "SQLite {}: {} tablas, {} objetos, página {page_size} B × {pages}",
+        sqlite_ver_str(sqlite_ver),
+        tables.len(),
+        objects.len()
+    );
     rep.data = json!({
         "header": { "page_size": page_size, "pages": pages, "write_version": wv, "read_version": rv, "journal": if wv == 2 { "wal" } else { "rollback" },
             "encoding": enc, "user_version": user_version, "application_id": format!("{app_id:#x}"), "schema_cookie": schema_cookie,

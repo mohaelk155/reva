@@ -6,7 +6,16 @@ use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 pub fn is_pcap(b: &[u8]) -> bool {
-    matches!(b.get(..4), Some([0xd4, 0xc3, 0xb2, 0xa1] | [0xa1, 0xb2, 0xc3, 0xd4] | [0x4d, 0x3c, 0xb2, 0xa1] | [0xa1, 0xb2, 0x3c, 0x4d] | [0x0a, 0x0d, 0x0d, 0x0a]))
+    matches!(
+        b.get(..4),
+        Some(
+            [0xd4, 0xc3, 0xb2, 0xa1]
+                | [0xa1, 0xb2, 0xc3, 0xd4]
+                | [0x4d, 0x3c, 0xb2, 0xa1]
+                | [0xa1, 0xb2, 0x3c, 0x4d]
+                | [0x0a, 0x0d, 0x0d, 0x0a]
+        )
+    )
 }
 
 pub struct Packet<'a> {
@@ -17,11 +26,19 @@ pub struct Packet<'a> {
 
 fn u16x(b: &[u8], o: usize, le: bool) -> Option<u16> {
     let x = b.get(o..o + 2)?;
-    Some(if le { u16::from_le_bytes([x[0], x[1]]) } else { u16::from_be_bytes([x[0], x[1]]) })
+    Some(if le {
+        u16::from_le_bytes([x[0], x[1]])
+    } else {
+        u16::from_be_bytes([x[0], x[1]])
+    })
 }
 fn u32x(b: &[u8], o: usize, le: bool) -> Option<u32> {
     let x: [u8; 4] = b.get(o..o + 4)?.try_into().ok()?;
-    Some(if le { u32::from_le_bytes(x) } else { u32::from_be_bytes(x) })
+    Some(if le {
+        u32::from_le_bytes(x)
+    } else {
+        u32::from_be_bytes(x)
+    })
 }
 
 /// Paquetes (máx `max`). Devuelve (paquetes, formato, avisos).
@@ -38,7 +55,9 @@ pub fn packets(b: &[u8], max: usize) -> (Vec<Packet<'_>>, &'static str, Vec<Stri
                 le = b.get(p + 8..p + 12) == Some(&[0x4d, 0x3c, 0x2b, 0x1a]);
                 links.clear();
             }
-            let Some(len) = u32x(b, p + 4, le).map(|x| x as usize) else { break };
+            let Some(len) = u32x(b, p + 4, le).map(|x| x as usize) else {
+                break;
+            };
             if len < 12 || p + len > b.len() {
                 warn.push(format!("bloque truncado en {p:#x}"));
                 break;
@@ -51,13 +70,20 @@ pub fn packets(b: &[u8], max: usize) -> (Vec<Packet<'_>>, &'static str, Vec<Stri
                     let mut div = 1e6;
                     let mut o = 8;
                     while o + 4 <= body.len() {
-                        let (Some(code), Some(ol)) = (u16x(body, o, le), u16x(body, o + 2, le)) else { break };
+                        let (Some(code), Some(ol)) = (u16x(body, o, le), u16x(body, o + 2, le))
+                        else {
+                            break;
+                        };
                         if code == 0 {
                             break;
                         }
                         if code == 9 {
                             if let Some(&r) = body.get(o + 4) {
-                                div = if r & 0x80 != 0 { 2f64.powi(i32::from(r & 0x7f)) } else { 10f64.powi(i32::from(r)) };
+                                div = if r & 0x80 != 0 {
+                                    2f64.powi(i32::from(r & 0x7f))
+                                } else {
+                                    10f64.powi(i32::from(r))
+                                };
                             }
                         }
                         o += 4 + usize::from(ol).div_ceil(4) * 4;
@@ -65,17 +91,32 @@ pub fn packets(b: &[u8], max: usize) -> (Vec<Packet<'_>>, &'static str, Vec<Stri
                     links.push((lt, div));
                 }
                 6 => {
-                    let (Some(iface), Some(hi), Some(lo), Some(cap)) = (u32x(body, 0, le), u32x(body, 4, le), u32x(body, 8, le), u32x(body, 12, le)) else { break };
+                    let (Some(iface), Some(hi), Some(lo), Some(cap)) = (
+                        u32x(body, 0, le),
+                        u32x(body, 4, le),
+                        u32x(body, 8, le),
+                        u32x(body, 12, le),
+                    ) else {
+                        break;
+                    };
                     let (lt, div) = links.get(iface as usize).copied().unwrap_or((1, 1e6));
                     let ts = ((u64::from(hi) << 32) | u64::from(lo)) as f64 / div;
                     if let Some(d) = body.get(20..20 + cap as usize) {
-                        out.push(Packet { ts, link: lt, data: d });
+                        out.push(Packet {
+                            ts,
+                            link: lt,
+                            data: d,
+                        });
                     }
                 }
                 3 => {
                     let lt = links.first().map_or(1, |l| l.0);
                     if let Some(d) = body.get(4..) {
-                        out.push(Packet { ts: 0.0, link: lt, data: d });
+                        out.push(Packet {
+                            ts: 0.0,
+                            link: lt,
+                            data: d,
+                        });
                     }
                 }
                 _ => {}
@@ -84,17 +125,31 @@ pub fn packets(b: &[u8], max: usize) -> (Vec<Packet<'_>>, &'static str, Vec<Stri
         }
         return (out, "pcapng", warn);
     }
-    let le = matches!(b.get(..4), Some([0xd4, 0xc3, 0xb2, 0xa1] | [0x4d, 0x3c, 0xb2, 0xa1]));
-    let nano = matches!(b.get(..4), Some([0x4d, 0x3c, 0xb2, 0xa1] | [0xa1, 0xb2, 0x3c, 0x4d]));
+    let le = matches!(
+        b.get(..4),
+        Some([0xd4, 0xc3, 0xb2, 0xa1] | [0x4d, 0x3c, 0xb2, 0xa1])
+    );
+    let nano = matches!(
+        b.get(..4),
+        Some([0x4d, 0x3c, 0xb2, 0xa1] | [0xa1, 0xb2, 0x3c, 0x4d])
+    );
     let link = u32x(b, 20, le).unwrap_or(1) & 0x0fff_ffff;
     let mut p = 24usize;
     while p + 16 <= b.len() && out.len() < max {
-        let (Some(s), Some(us), Some(incl)) = (u32x(b, p, le), u32x(b, p + 4, le), u32x(b, p + 8, le)) else { break };
+        let (Some(s), Some(us), Some(incl)) =
+            (u32x(b, p, le), u32x(b, p + 4, le), u32x(b, p + 8, le))
+        else {
+            break;
+        };
         let Some(d) = b.get(p + 16..p + 16 + incl as usize) else {
             warn.push(format!("registro truncado en {p:#x}"));
             break;
         };
-        out.push(Packet { ts: f64::from(s) + f64::from(us) / if nano { 1e9 } else { 1e6 }, link, data: d });
+        out.push(Packet {
+            ts: f64::from(s) + f64::from(us) / if nano { 1e9 } else { 1e6 },
+            link,
+            data: d,
+        });
         p += 16 + incl as usize;
     }
     (out, "pcap", warn)
@@ -114,8 +169,22 @@ fn l3(link: u32, d: &[u8]) -> Option<(String, String, u8, &[u8])> {
         }
         113 => (u16::from_be_bytes([*d.get(14)?, *d.get(15)?]), d.get(16..)?),
         276 => (u16::from_be_bytes([*d.first()?, *d.get(1)?]), d.get(20..)?),
-        0 => (if d.get(4).is_some_and(|v| v >> 4 == 6) { 0x86dd } else { 0x0800 }, d.get(4..)?),
-        101 | 228 | 229 | 12 => (if d.first().is_some_and(|v| v >> 4 == 6) { 0x86dd } else { 0x0800 }, d),
+        0 => (
+            if d.get(4).is_some_and(|v| v >> 4 == 6) {
+                0x86dd
+            } else {
+                0x0800
+            },
+            d.get(4..)?,
+        ),
+        101 | 228 | 229 | 12 => (
+            if d.first().is_some_and(|v| v >> 4 == 6) {
+                0x86dd
+            } else {
+                0x0800
+            },
+            d,
+        ),
         _ => return None,
     };
     match et {
@@ -125,7 +194,11 @@ fn l3(link: u32, d: &[u8]) -> Option<(String, String, u8, &[u8])> {
             let proto = *ip.get(9)?;
             let src = Ipv4Addr::new(*ip.get(12)?, *ip.get(13)?, *ip.get(14)?, *ip.get(15)?);
             let dst = Ipv4Addr::new(*ip.get(16)?, *ip.get(17)?, *ip.get(18)?, *ip.get(19)?);
-            let end = if tot >= ihl && tot <= ip.len() { tot } else { ip.len() };
+            let end = if tot >= ihl && tot <= ip.len() {
+                tot
+            } else {
+                ip.len()
+            };
             Some((src.to_string(), dst.to_string(), proto, ip.get(ihl..end)?))
         }
         0x86dd => {
@@ -138,7 +211,12 @@ fn l3(link: u32, d: &[u8]) -> Option<(String, String, u8, &[u8])> {
                 nh = *ip.get(o)?;
                 o += (usize::from(*ip.get(o + 1)?) + 1) * 8;
             }
-            Some((Ipv6Addr::from(s).to_string(), Ipv6Addr::from(t).to_string(), nh, ip.get(o..)?))
+            Some((
+                Ipv6Addr::from(s).to_string(),
+                Ipv6Addr::from(t).to_string(),
+                nh,
+                ip.get(o..)?,
+            ))
         }
         _ => None,
     }
@@ -245,18 +323,30 @@ pub fn client_hello(p: &[u8]) -> Option<(Option<String>, Vec<String>, String)> {
 
 fn http_req(p: &[u8]) -> Option<(String, String, Option<String>)> {
     let head = p.get(..p.len().min(4096))?;
-    let text = std::str::from_utf8(head).ok().or_else(|| head.iter().position(|&c| c >= 0x80).and_then(|i| std::str::from_utf8(&head[..i]).ok()))?;
+    let text = std::str::from_utf8(head).ok().or_else(|| {
+        head.iter()
+            .position(|&c| c >= 0x80)
+            .and_then(|i| std::str::from_utf8(&head[..i]).ok())
+    })?;
     let first = text.lines().next()?;
     let mut it = first.split(' ');
     let m = it.next()?;
-    if !["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH", "CONNECT"].contains(&m) {
+    if ![
+        "GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH", "CONNECT",
+    ]
+    .contains(&m)
+    {
         return None;
     }
     let path = it.next()?.to_string();
     if !it.next()?.starts_with("HTTP/") {
         return None;
     }
-    let host = text.lines().find_map(|l| l.strip_prefix("Host:").or_else(|| l.strip_prefix("host:")).map(|h| h.trim().to_string()));
+    let host = text.lines().find_map(|l| {
+        l.strip_prefix("Host:")
+            .or_else(|| l.strip_prefix("host:"))
+            .map(|h| h.trim().to_string())
+    });
     Some((m.to_string(), path, host))
 }
 
@@ -284,23 +374,39 @@ pub fn summarize(b: &[u8], max_packets: usize) -> (Value, Vec<String>) {
         let (pname, sp, dp, payload): (&str, u16, u16, &[u8]) = match proto {
             6 if l4.len() >= 20 => {
                 let off = usize::from(l4[12] >> 4) * 4;
-                ("tcp", u16::from_be_bytes([l4[0], l4[1]]), u16::from_be_bytes([l4[2], l4[3]]), l4.get(off..).unwrap_or(&[]))
+                (
+                    "tcp",
+                    u16::from_be_bytes([l4[0], l4[1]]),
+                    u16::from_be_bytes([l4[2], l4[3]]),
+                    l4.get(off..).unwrap_or(&[]),
+                )
             }
-            17 if l4.len() >= 8 => ("udp", u16::from_be_bytes([l4[0], l4[1]]), u16::from_be_bytes([l4[2], l4[3]]), &l4[8..]),
+            17 if l4.len() >= 8 => (
+                "udp",
+                u16::from_be_bytes([l4[0], l4[1]]),
+                u16::from_be_bytes([l4[2], l4[3]]),
+                &l4[8..],
+            ),
             1 => ("icmp", 0, 0, &[][..]),
             58 => ("icmpv6", 0, 0, &[][..]),
             _ => ("other", 0, 0, &[][..]),
         };
         let a = format!("{src}:{sp}");
         let z = format!("{dst}:{dp}");
-        let key = if a <= z { (pname.to_string(), a, z) } else { (pname.to_string(), z, a) };
+        let key = if a <= z {
+            (pname.to_string(), a, z)
+        } else {
+            (pname.to_string(), z, a)
+        };
         let e = conv.entry(key).or_insert((0, 0, p.ts, p.ts));
         e.0 += 1;
         e.1 += p.data.len() as u64;
         e.3 = p.ts;
         let app = if pname == "udp" && (sp == 53 || dp == 53 || sp == 5353 || dp == 5353) {
             if let Some((resp, name, qt, ans)) = dns(payload) {
-                let e = dnsq.entry(name).or_insert_with(|| (format!("{qt}"), vec![]));
+                let e = dnsq
+                    .entry(name)
+                    .or_insert_with(|| (format!("{qt}"), vec![]));
                 if resp {
                     for a in ans {
                         if !e.1.contains(&a) {
@@ -326,7 +432,10 @@ pub fn summarize(b: &[u8], max_packets: usize) -> (Value, Vec<String>) {
             } else {
                 pname
             }
-        } else if pname == "udp" && (dp == 443 || sp == 443) && payload.first().is_some_and(|b| b & 0xc0 == 0xc0) {
+        } else if pname == "udp"
+            && (dp == 443 || sp == 443)
+            && payload.first().is_some_and(|b| b & 0xc0 == 0xc0)
+        {
             "quic"
         } else {
             pname
@@ -334,7 +443,9 @@ pub fn summarize(b: &[u8], max_packets: usize) -> (Value, Vec<String>) {
         *protos.entry(app.to_string()).or_default() += 1;
     }
     if undecoded > 0 {
-        warn.push(format!("{undecoded} paquetes con capa de enlace/red no soportada"));
+        warn.push(format!(
+            "{undecoded} paquetes con capa de enlace/red no soportada"
+        ));
     }
     let mut convs: Vec<Value> = conv.into_iter().map(|((p, a, z), (n, by, f, l))| json!({ "proto": p, "a": a, "b": z, "packets": n, "bytes": by, "first": f, "last": l })).collect();
     convs.sort_by(|x, y| y["bytes"].as_u64().cmp(&x["bytes"].as_u64()));

@@ -1,7 +1,8 @@
 # Reva
 
 Análisis estático de binarios: Mach-O (iOS/macOS), ELF (Android/Linux) y PE (Windows),
-ARM64 y x86-64, con decompilador a pseudo-C para ARM64.
+ARM64 y x86-64, con decompilador a pseudo-C para ARM64, más APK/DEX, .NET, WASM, Electron,
+firmware, capturas y 26 formatos de artefacto. Español e inglés. Servidor MCP con evidencias.
 Núcleo en Rust · app de escritorio Tauri 2 + React · CLI `reva`.
 
 ## Compilar la app en Windows
@@ -16,6 +17,66 @@ Núcleo en Rust · app de escritorio Tauri 2 + React · CLI `reva`.
 Modo desarrollo con recarga en caliente: `powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Dev`.
 En WSL/Linux: `./scripts/build-linux.sh --deps`. Instaladores de las 3 plataformas sin
 tocar tu máquina: sube el repo a GitHub y lanza el workflow **Instaladores** (`.github/workflows/release.yml`).
+
+## Iteración 10 — Idiomas, todos los formatos e IA (MCP) ✅
+
+### Idioma español / inglés
+- App: selector **ES | EN** en la barra superior; cambia en caliente y se recuerda (`localStorage reva.lang`).
+  Por defecto español (o el idioma del sistema si no es español).
+- CLI: `--lang en` en cualquier comando (o `REVA_LANG=en`). `reva --lang en --help`, `reva audit app --lang en --format md`.
+- Los datos técnicos (nombres, direcciones, strings del binario) nunca se traducen.
+
+### Modelo de evidencias
+Cada resultado nuevo es una **evidencia** (`reva-core::evidence`): `evidence_id` canónico (`ev_` + SHA-256 del
+JSON canónico), `normalized_result`, `raw_result`, `analysis_profile`, `coverage` (complete / partial / unknown,
+con `next_offset`/`exhausted`), `locations`, `limitations` y `relationship_coverage`. Se distingue lo
+**observado**, lo **inferido** y lo **desconocido**; una lista vacía solo prueba ausencia con cobertura completa.
+Se guardan en SQLite por SHA-256 + arquitectura y se exportan como paquete verificable.
+
+### Formatos nuevos (`reva inspect <fichero|carpeta>` detecta solo)
+| Crate | Qué cubre |
+|---|---|
+| `reva-artifacts` | 26 formatos: firmas APK v1/v2/v3/v3.1, AndroidManifest/resources.arsc, Flutter, NuGet, GGUF, safetensors, IL2CPP (v24–v39), Godot PCK (suelto/embebido), LNK, IPS de Apple, BEAM, WASM (validación + WAT), EVM (selectores, mutabilidad), SQLite, PyInstaller, Deno compile, CUDA/HIP, módulos .ko, Go (buildinfo, pclntab), Rust (cargo-auditable), certificados e imports PE (imphash), DWARF, dependencias y notas ELF, hardening (ELF/PE/Mach-O) |
+| `reva-dotnet` | Metadatos ECMA-335, firmas legibles, **CIL desensamblado** con tokens resueltos, P/Invoke y dependencias nativas, atributos, ofuscadores, bundles single-file |
+| `reva-android` | APK/DEX: clases, métodos, **Dalvik desensamblado**, llamadas, APIs sensibles con su llamante, JNI, URLs y secretos, frameworks; JADX opcional |
+| `reva-web` | Electron/JS: ASAR, imports, rutas de servidor, endpoints, IPC main↔renderer, contextBridge, webPreferences inseguros, source maps, add-ons N-API, fuses |
+| `reva-firmware` | Regiones (uImage, FDT, SquashFS, gzip/xz/lzma, cpio, ext, UBI, JFFS2, TRX, PEM, UEFI…), entropía, **extracción recursiva segura**, triage y handoff a unsquashfs/jefferson/ubireader |
+| `reva-capture` | pcap/pcapng nativo (DNS, SNI/ALPN, HTTP), HAR/SAZ, sigrok, plists/perfiles/bundles .app, strace, Procmon CSV, plan de captura acotada, webs guardadas, inventario de instalaciones; TShark/sigrok-cli opcionales |
+| `reva-insight` | Grafo de llamadas, rutas (`trace path`/`build-path`), `trace feature`, valores en sitios de llamada (estático + emulación), acciones de UI, comparación de funciones por dimensiones, emparejado, cambios de comportamiento, comparación de artefactos, desconocidos residuales, proveedores (IDA, Ghidra, Hopper, Rizin, objdump) |
+
+Ninguna herramienta externa es obligatoria: si falta, el resultado lo dice con su remedio (`provider_missing`).
+
+### IA: servidor MCP ampliado (`reva-mcp`)
+- `reva mcp [binario]` (stdio) o `reva mcp --http --port 8765` (`POST/DELETE /mcp`, una sesión por cliente,
+  solo loopback salvo `--allowed-hosts`, validación de Host/Origin).
+- 82 herramientas: las 16 de siempre (misma salida) + `reva_open_binary`, `reva_trace_feature`, `reva_find_changed_behavior`,
+  `reva_analyze_android_apk`, `reva_inspect_dotnet_assembly`, `reva_inspect_firmware`… (`reva_capabilities` las lista).
+- Contrato: texto + `structuredContent` con la evidencia; errores `invalid_request`, `capability_unavailable`,
+  `resource_constraint`, `evidence_integrity_mismatch`, `provider_missing` con `remediation.action`;
+  `detail: summary|complete`; paginación `offset/limit`.
+- 6 prompts: `investigate_feature`, `compare_application_versions`, `verify_reconstruction`, `trace_crash`,
+  `audit_residual_unknowns`, `prepare_bounded_process_capture`.
+- `reva setup` detecta Claude Code, Claude Desktop, Cursor, Codex y Gemini CLI, muestra el diff, pide
+  confirmación, hace copia de seguridad e instala la skill (`docs/agent-skill/SKILL.md`, también en inglés).
+  `--agent claude-code`, `--dry-run`, `-y`.
+
+### Comandos nuevos
+```
+reva inspect <ruta> [--kind K] [--json]      reva inspect x --list
+reva android <apk> [--method 'Lpkg/C;->m'] [--jadx dir]
+reva dotnet  <dll> [--method Tipo::Metodo]
+reva web     <carpeta|app.asar|.js>
+reva firmware <img> [--extract dir]
+reva capture <pcap|har|saz|sr|strace|csv> [--tshark]
+reva capture-plan <app> --platform windows --seconds 60
+reva compare <a> <b> [--behavior] [--func A[:B]]
+reva trace <bin> path|build-path|feature|values|ui|graph|unknowns <arg> [--to B]
+reva evidence <bin> [--export bundle.json]
+reva providers
+reva setup [--agent X] [--dry-run] [-y]
+reva mcp [bin] [--http --host 127.0.0.1 --port 8765 --allowed-hosts h1,h2]
+```
+Fixtures de todos los formatos: `fixtures/artifacts/` (se regeneran con `fixtures/src/gen_dex.py` y `gen_artifacts.py`).
 
 ## Iteración 9 — Decompilador, ELF/PE y Swift ✅
 
@@ -391,7 +452,16 @@ crates/
   reva-diff/    diff entre versiones (emparejado, strings, clases, claves, lado a lado)
   reva-emu/     emulador ARM64 de enteros (funciones y sitios de llamada)
   reva-decomp/  decompilador ARM64 → pseudo-C (lift · liveness · simbólico · estructuración)
-  reva-db/      SQLite: nombres, comentarios y notas por SHA-256
+  reva-db/      SQLite: nombres, comentarios, notas y evidencias por SHA-256
+  reva-artifacts/ 26 formatos de artefacto (APK, WASM, EVM, GGUF, IL2CPP, PCK, LNK, IPS, Go, Rust…)
+  reva-dotnet/  metadatos .NET, CIL, P/Invoke, single-file
+  reva-android/ DEX/APK, Dalvik, APIs sensibles, JNI, JADX opcional
+  reva-web/     Electron/JS: ASAR, IPC, rutas, source maps, fuses
+  reva-firmware/ regiones, entropía, extracción, handoff
+  reva-capture/ pcap, HAR/SAZ, sigrok, plists, strace/Procmon, webs, instalaciones
+  reva-inspect/ agregador: detecta e inspecciona cualquier fichero o carpeta
+  reva-insight/ grafos, trazas, comparación, desconocidos, proveedores externos
+  reva-mcp/     servidor MCP (stdio + HTTP), contrato de evidencias, prompts
                 python/ (paquete reva + idc/idautils/idaapi/ida_* compatibles)
 apps/desktop/src-tauri/   app Tauri 2: session (self_cell) · api (pura, testeada) · comandos
 ui/                       React 18 + TS + Vite + Tailwind + Zustand (Disasm, Structure, Inspector…)

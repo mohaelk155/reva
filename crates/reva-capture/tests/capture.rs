@@ -1,10 +1,17 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use reva_artifacts::Input;
 use std::path::PathBuf;
 
 fn p(n: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts").join(n)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/artifacts")
+        .join(n)
 }
 fn fx(n: &str) -> Input {
     Input::from_path(&p(n)).unwrap()
@@ -25,7 +32,11 @@ fn pcap_and_pcapng() {
         assert_eq!(d["http_requests"][0]["host"], "legacy.reva.test");
         assert_eq!(d["http_requests"][0]["path"], "/v1/status?id=7");
         assert_eq!(d["protocols"]["dns"], 2);
-        assert!((d["duration_s"].as_f64().unwrap() - 5.0025).abs() < 0.01, "{f}: {}", d["duration_s"]);
+        assert!(
+            (d["duration_s"].as_f64().unwrap() - 5.0025).abs() < 0.01,
+            "{f}: {}",
+            d["duration_s"]
+        );
         assert_eq!(d["conversation_total"], 3);
     }
 }
@@ -35,12 +46,23 @@ fn har_and_saz() {
     let r = reva_capture::inspect_har(&fx("session.har")).unwrap();
     let d = &r.data;
     assert_eq!(d["requests"], 4);
-    let users = d["endpoints"].as_array().unwrap().iter().find(|e| e["path_template"] == "/v1/users/{id}").unwrap();
+    let users = d["endpoints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["path_template"] == "/v1/users/{id}")
+        .unwrap();
     assert_eq!(users["count"], 2);
     assert_eq!(users["statuses"].as_array().unwrap().len(), 2);
     assert_eq!(users["query_keys"][0], "fields");
-    assert!(d["credentials_seen"][0]["value"].as_str().unwrap().contains("chars]"));
-    assert!(!d["credentials_seen"][0]["value"].as_str().unwrap().contains("abcdefghijklmnop"));
+    assert!(d["credentials_seen"][0]["value"]
+        .as_str()
+        .unwrap()
+        .contains("chars]"));
+    assert!(!d["credentials_seen"][0]["value"]
+        .as_str()
+        .unwrap()
+        .contains("abcdefghijklmnop"));
     assert_eq!(d["cleartext_http"][0], "http://cdn.reva.test/logo.png");
     let s = reva_capture::inspect_saz(&fx("fiddler.saz")).unwrap();
     assert_eq!(s.data["requests"], 2);
@@ -68,8 +90,16 @@ fn apple_bundle_and_plists() {
     assert_eq!(b["provisioning"]["type"], "development");
     assert_eq!(b["provisioning"]["provisioned_devices"], 2);
     assert_eq!(b["executable"]["entitlements"]["get-task-allow"], true);
-    assert!(b["frameworks"].as_array().unwrap().iter().any(|f| f == "Alamofire.framework"));
-    assert!(b["localizations"].as_array().unwrap().iter().any(|f| f == "es"));
+    assert!(b["frameworks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f == "Alamofire.framework"));
+    assert!(b["localizations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f == "es"));
     let pl = reva_capture::inspect_plist(&fx("RevaDemo.app/Info.plist")).unwrap();
     assert_eq!(pl.data["format"], "binary");
     let mp = reva_capture::inspect_provision(&fx("RevaDemo.app/embedded.mobileprovision")).unwrap();
@@ -81,22 +111,39 @@ fn process_captures() {
     let i = fx("trace.strace");
     assert!(reva_capture::sniff_strace(&i));
     let r = reva_capture::inspect_strace(&i).unwrap();
-    assert!(r.data["network"].as_array().unwrap().iter().any(|n| n["endpoint"] == "connect 93.184.216.34:443"));
+    assert!(r.data["network"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n["endpoint"] == "connect 93.184.216.34:443"));
     assert_eq!(r.data["exec"][1]["path"], "/bin/sh");
     let f = r.data["files"].as_array().unwrap();
-    assert!(f.iter().any(|x| x["path"] == "/tmp/reva.log" && x["ops"][0] == "write"));
-    assert!(f.iter().any(|x| x["path"] == "/home/u/.config/reva/token" && x["ops"][0] == "read:fail"));
+    assert!(f
+        .iter()
+        .any(|x| x["path"] == "/tmp/reva.log" && x["ops"][0] == "write"));
+    assert!(f
+        .iter()
+        .any(|x| x["path"] == "/home/u/.config/reva/token" && x["ops"][0] == "read:fail"));
     assert_eq!(r.data["processes"], 2);
     let pm = fx("procmon.csv");
     assert!(reva_capture::sniff_procmon(&pm));
     let r = reva_capture::inspect_procmon(&pm).unwrap();
     assert_eq!(r.data["events"], 4);
     assert_eq!(r.data["persistence_keys"].as_array().unwrap().len(), 1);
-    assert_eq!(r.data["process_create"][0], "C:\\Windows\\System32\\cmd.exe");
+    assert_eq!(
+        r.data["process_create"][0],
+        "C:\\Windows\\System32\\cmd.exe"
+    );
     let plan = reva_capture::process::plan("revaapp", "linux", 30, &["files", "network"]);
     assert_eq!(plan["executed"], false);
-    assert!(plan["steps"][0]["command"].as_str().unwrap().contains("strace -f"));
-    assert!(plan["steps"][0]["command"].as_str().unwrap().contains("trace=file,network"));
+    assert!(plan["steps"][0]["command"]
+        .as_str()
+        .unwrap()
+        .contains("strace -f"));
+    assert!(plan["steps"][0]["command"]
+        .as_str()
+        .unwrap()
+        .contains("trace=file,network"));
 }
 
 #[test]
@@ -107,25 +154,52 @@ fn website_and_installation() {
     assert_eq!(pg["forms"][0]["action"], "https://login.reva.test/auth");
     assert_eq!(pg["inline_event_handlers"], 1);
     assert!(pg["csp_meta"].as_str().unwrap().contains("script-src"));
-    assert!(w["javascript"]["endpoints"].as_array().unwrap().iter().any(|e| e["target"] == "https://api.reva.test/v3/orders"));
-    assert!(w["javascript"]["endpoints"].as_array().unwrap().iter().any(|e| e["target"] == "/api/session"));
+    assert!(w["javascript"]["endpoints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["target"] == "https://api.reva.test/v3/orders"));
+    assert!(w["javascript"]["endpoints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["target"] == "/api/session"));
     let det = |i: &Input| -> Option<String> {
         if reva_web::sniff_asar(i) {
             return Some("asar".into());
         }
-        reva_artifacts::detect(i).map(str::to_string).or_else(|| reva_artifacts::is_native(&i.bytes).then(|| "native".into()))
+        reva_artifacts::detect(i)
+            .map(str::to_string)
+            .or_else(|| reva_artifacts::is_native(&i.bytes).then(|| "native".into()))
     };
     let inv = reva_capture::site::inspect_installation(&p("install_demo"), &det).unwrap();
-    assert!(inv["stack"].as_array().unwrap().iter().any(|s| s == "Electron"));
+    assert!(inv["stack"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s == "Electron"));
     assert!(inv["stack"].as_array().unwrap().iter().any(|s| s == "Go"));
-    assert!(inv["stack"].as_array().unwrap().iter().any(|s| s == "Python (PyInstaller)"));
+    assert!(inv["stack"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s == "Python (PyInstaller)"));
     assert_eq!(inv["updaters"][0], "resources/app-update.yml");
-    assert_eq!(inv["configs_with_secrets"][0]["path"], "config/settings.json");
+    assert_eq!(
+        inv["configs_with_secrets"][0]["path"],
+        "config/settings.json"
+    );
 }
 
 #[test]
 fn robustness() {
-    for f in ["traffic.pcap", "traffic.pcapng", "session.har", "fiddler.saz", "i2c_capture.sr"] {
+    for f in [
+        "traffic.pcap",
+        "traffic.pcapng",
+        "session.har",
+        "fiddler.saz",
+        "i2c_capture.sr",
+    ] {
         let base = fx(f).bytes;
         let mut s = 5u64;
         for k in 0..90 {

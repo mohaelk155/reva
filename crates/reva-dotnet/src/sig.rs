@@ -7,19 +7,29 @@ use reva_artifacts::util::Rd;
 pub fn type_name(m: &Metadata<'_>, t: u8, row: u32) -> String {
     match t {
         0x02 => {
-            let base = full(&m.string(m.get(0x02, row, 2)), &m.string(m.get(0x02, row, 1)));
+            let base = full(
+                &m.string(m.get(0x02, row, 2)),
+                &m.string(m.get(0x02, row, 1)),
+            );
             // NestedClass: (anidado, contenedor)
-            let enclosing = (1..=m.rows(0x29)).find(|&r| m.get(0x29, r, 0) == row).map(|r| m.get(0x29, r, 1));
+            let enclosing = (1..=m.rows(0x29))
+                .find(|&r| m.get(0x29, r, 0) == row)
+                .map(|r| m.get(0x29, r, 1));
             match enclosing {
                 Some(e) if e != row && e != 0 => format!("{}/{}", type_name_depth(m, e, 1), base),
                 _ => base,
             }
         }
         0x01 => {
-            let base = full(&m.string(m.get(0x01, row, 2)), &m.string(m.get(0x01, row, 1)));
+            let base = full(
+                &m.string(m.get(0x01, row, 2)),
+                &m.string(m.get(0x01, row, 1)),
+            );
             // Tipos anidados: ResolutionScope = TypeRef
             match Coded::ResolutionScope.decode(m.get(0x01, row, 0)) {
-                Some((0x01, outer)) if outer != row && outer != 0 => format!("{}/{}", type_name(m, 0x01, outer), base),
+                Some((0x01, outer)) if outer != row && outer != 0 => {
+                    format!("{}/{}", type_name(m, 0x01, outer), base)
+                }
                 _ => base,
             }
         }
@@ -33,11 +43,17 @@ pub fn type_name(m: &Metadata<'_>, t: u8, row: u32) -> String {
 }
 
 fn type_name_depth(m: &Metadata<'_>, row: u32, depth: usize) -> String {
-    let base = full(&m.string(m.get(0x02, row, 2)), &m.string(m.get(0x02, row, 1)));
+    let base = full(
+        &m.string(m.get(0x02, row, 2)),
+        &m.string(m.get(0x02, row, 1)),
+    );
     if depth > 8 {
         return base;
     }
-    match (1..=m.rows(0x29)).find(|&r| m.get(0x29, r, 0) == row).map(|r| m.get(0x29, r, 1)) {
+    match (1..=m.rows(0x29))
+        .find(|&r| m.get(0x29, r, 0) == row)
+        .map(|r| m.get(0x29, r, 1))
+    {
         Some(e) if e != row && e != 0 => format!("{}/{}", type_name_depth(m, e, depth + 1), base),
         _ => base,
     }
@@ -95,7 +111,9 @@ pub fn ty(m: &Metadata<'_>, r: &mut Rd<'_>, depth: usize) -> String {
         0x0e => "string".into(),
         0x0f => format!("{}*", ty(m, r, depth + 1)),
         0x10 => format!("ref {}", ty(m, r, depth + 1)),
-        0x11 | 0x12 => compressed(r).map(|v| short(&coded_type(m, v))).unwrap_or_else(|| "?".into()),
+        0x11 | 0x12 => compressed(r)
+            .map(|v| short(&coded_type(m, v)))
+            .unwrap_or_else(|| "?".into()),
         0x13 => format!("!{}", compressed(r).unwrap_or(0)),
         0x1e => format!("!!{}", compressed(r).unwrap_or(0)),
         0x14 => {
@@ -141,14 +159,20 @@ pub fn ty(m: &Metadata<'_>, r: &mut Rd<'_>, depth: usize) -> String {
 /// Firma de método: "ret name(params)".
 pub fn method_sig(m: &Metadata<'_>, b: &[u8], name: &str) -> String {
     let mut r = Rd::new(b);
-    let Some(cc) = r.u8() else { return format!("? {name}()") };
+    let Some(cc) = r.u8() else {
+        return format!("? {name}()");
+    };
     if cc & 0x10 != 0 {
         compressed(&mut r);
     }
     let n = compressed(&mut r).unwrap_or(0);
     let ret = ty(m, &mut r, 0);
     let ps: Vec<String> = (0..n.min(64)).map(|_| ty(m, &mut r, 0)).collect();
-    let st = if cc & 0x20 == 0 && !name.is_empty() { "static " } else { "" };
+    let st = if cc & 0x20 == 0 && !name.is_empty() {
+        "static "
+    } else {
+        ""
+    };
     let vararg = if cc & 0x0f == 5 { ", __arglist" } else { "" };
     format!("{st}{ret} {name}({}{vararg})", ps.join(", "))
 }

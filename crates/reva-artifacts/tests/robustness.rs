@@ -1,5 +1,10 @@
 //! Ningún parser debe entrar en pánico con entradas truncadas o corruptas.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use reva_artifacts::{kinds, Input};
 use std::path::PathBuf;
@@ -10,7 +15,12 @@ fn fixtures() -> Vec<(String, Vec<u8>)> {
         .unwrap()
         .filter_map(Result::ok)
         .filter(|e| e.path().is_file())
-        .map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap()))
+        .map(|e| {
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                std::fs::read(e.path()).unwrap(),
+            )
+        })
         .filter(|(_, b)| b.len() < 200_000)
         .collect();
     v.sort();
@@ -33,7 +43,19 @@ fn no_panics_on_truncated_or_corrupted_inputs() {
     for (name, bytes) in fixtures() {
         let n = bytes.len();
         let mut variants: Vec<Vec<u8>> = Vec::new();
-        for cut in [0, 1, 4, 8, 16, 31, 64, n / 3, n / 2, n.saturating_sub(13), n.saturating_sub(1)] {
+        for cut in [
+            0,
+            1,
+            4,
+            8,
+            16,
+            31,
+            64,
+            n / 3,
+            n / 2,
+            n.saturating_sub(13),
+            n.saturating_sub(1),
+        ] {
             variants.push(bytes[..cut.min(n)].to_vec());
         }
         for _ in 0..12 {
@@ -60,7 +82,12 @@ fn no_panics_on_truncated_or_corrupted_inputs() {
                     let _ = (k.sniff)(&inp);
                     let _ = (k.inspect)(&inp);
                 });
-                assert!(r.is_ok(), "pánico: formato {} con variante de {name} ({} bytes)", k.id, v.len());
+                assert!(
+                    r.is_ok(),
+                    "pánico: formato {} con variante de {name} ({} bytes)",
+                    k.id,
+                    v.len()
+                );
                 cases += 1;
             }
         }

@@ -13,15 +13,23 @@ pub fn find() -> Option<PathBuf> {
             return Some(p);
         }
     }
-    let names: &[&str] = if cfg!(windows) { &["jadx.bat", "jadx.cmd", "jadx.exe"] } else { &["jadx"] };
+    let names: &[&str] = if cfg!(windows) {
+        &["jadx.bat", "jadx.cmd", "jadx.exe"]
+    } else {
+        &["jadx"]
+    };
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.is_file())
+    std::env::split_paths(&path)
+        .flat_map(|d| names.iter().map(move |n| d.join(n)))
+        .find(|p| p.is_file())
 }
 
 pub fn status() -> Value {
     match find() {
         Some(p) => json!({ "available": true, "path": p.to_string_lossy() }),
-        None => json!({ "available": false, "remediation": { "action": "install_jadx", "hint": "descarga jadx (github.com/skylot/jadx), añade bin/ al PATH o define REVA_JADX=<ruta a jadx>" } }),
+        None => {
+            json!({ "available": false, "remediation": { "action": "install_jadx", "hint": "descarga jadx (github.com/skylot/jadx), añade bin/ al PATH o define REVA_JADX=<ruta a jadx>" } })
+        }
     }
 }
 
@@ -45,7 +53,10 @@ pub fn decompile(apk: &Path, out_dir: &Path, timeout: Duration) -> Result<Value,
             Ok(Some(_)) => break,
             Ok(None) if t0.elapsed() > timeout => {
                 let _ = child.kill();
-                return Err(format!("resource_constraint: jadx superó el límite de {}s", timeout.as_secs()));
+                return Err(format!(
+                    "resource_constraint: jadx superó el límite de {}s",
+                    timeout.as_secs()
+                ));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(100)),
             Err(e) => return Err(e.to_string()),
@@ -63,5 +74,7 @@ pub fn decompile(apk: &Path, out_dir: &Path, timeout: Duration) -> Result<Value,
             }
         }
     }
-    Ok(json!({ "output": out_dir.to_string_lossy(), "java_files": n, "seconds": t0.elapsed().as_secs_f32() }))
+    Ok(
+        json!({ "output": out_dir.to_string_lossy(), "java_files": n, "seconds": t0.elapsed().as_secs_f32() }),
+    )
 }

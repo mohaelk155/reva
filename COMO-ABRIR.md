@@ -81,6 +81,22 @@ reva.cmd audit C:\ruta\App --format html -o informe.html
 | `script <file> script.py` | Ejecuta script Python |
 | `mcp [binario]` | Servidor MCP para que Claude consulte el binario |
 | `export` | Exporta funciones con desensamblado |
+| `inspect <ruta>` | Cualquier fichero o carpeta: APK, .NET, WASM, firmware, capturas, Electron, .app… |
+| `android` / `dotnet` / `web` / `firmware` / `capture` | Análisis específico de cada tipo |
+| `compare a b [--behavior]` | Compara artefactos o el comportamiento de dos versiones |
+| `trace <bin> feature login` | Trazas: path, build-path, feature, values, ui, graph, unknowns |
+| `evidence <bin> --export x.json` | Evidencias guardadas y paquete verificable |
+| `providers` | IDA / Ghidra / Hopper / Rizin / objdump y herramientas opcionales detectadas |
+| `setup` | Registra Reva en Claude Code, Claude Desktop, Cursor, Codex y Gemini CLI |
+
+Idioma: añade `--lang en` a cualquier comando (o `REVA_LANG=en`). En la app, botón **ES | EN** arriba.
+
+### Conectar Reva a Claude (u otro agente)
+```cmd
+reva.exe setup            (detecta tus agentes, enseña el cambio y pide confirmación)
+reva.exe setup --dry-run  (solo enseña lo que haría)
+reva.exe mcp --http --port 8765   (servidor HTTP en http://127.0.0.1:8765/mcp)
+```
 
 ---
 

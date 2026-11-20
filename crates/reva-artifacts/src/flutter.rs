@@ -25,14 +25,21 @@ pub fn snapshot_info(b: &[u8]) -> Option<(String, String)> {
 }
 
 pub fn inspect(i: &Input) -> Result<Report, String> {
-    let files = read_zip(&i.bytes, &|n| n.ends_with("/libapp.so") || n.ends_with("/libflutter.so"), 256 << 20)?;
+    let files = read_zip(
+        &i.bytes,
+        &|n| n.ends_with("/libapp.so") || n.ends_with("/libflutter.so"),
+        256 << 20,
+    )?;
     let mut rep = Report::new("flutter_apk", "", Value::Null);
     let mut abis: Vec<Value> = Vec::new();
     let mut snap: Option<(String, String)> = None;
     let mut engine_hashes: Vec<String> = Vec::new();
     let mut packages: std::collections::BTreeSet<String> = Default::default();
     let mut dart_ver: Option<String> = None;
-    for f in files.iter().filter(|f| f.name.ends_with("/libapp.so") || f.name.ends_with("/libflutter.so")) {
+    for f in files
+        .iter()
+        .filter(|f| f.name.ends_with("/libapp.so") || f.name.ends_with("/libflutter.so"))
+    {
         let abi = f.name.split('/').nth(1).unwrap_or("?").to_string();
         let lib = f.name.rsplit('/').next().unwrap_or("").to_string();
         let Some(d) = &f.data else {
@@ -44,7 +51,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
                 snap = snapshot_info(d);
             }
             for p in find_all(d, b"package:", 20_000) {
-                let end = d[p..].iter().take(200).position(|&c| c == b'/' || c == 0 || c == b'\'' || c == b'"').unwrap_or(0);
+                let end = d[p..]
+                    .iter()
+                    .take(200)
+                    .position(|&c| c == b'/' || c == 0 || c == b'\'' || c == b'"')
+                    .unwrap_or(0);
                 if end > 8 {
                     packages.insert(String::from_utf8_lossy(&d[p + 8..p + end]).into_owned());
                 }
@@ -54,12 +65,17 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         } else {
             // El motor incluye el hash del snapshot que acepta (32 hex) y la versión de Dart.
             for (_, s) in crate::util::ascii_strings(d, 32, 400_000) {
-                if s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()) && !engine_hashes.contains(&s) && engine_hashes.len() < 8 {
+                if s.len() == 32
+                    && s.bytes()
+                        .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+                    && !engine_hashes.contains(&s)
+                    && engine_hashes.len() < 8
+                {
                     engine_hashes.push(s);
                 }
             }
             if dart_ver.is_none() {
-                if let Some(p) = find(d, b" (stable) (") .or_else(|| find(d, b" (beta) (")) {
+                if let Some(p) = find(d, b" (stable) (").or_else(|| find(d, b" (beta) (")) {
                     let st = d[..p].iter().rposition(|&c| c == 0).map_or(0, |x| x + 1);
                     dart_ver = Some(String::from_utf8_lossy(&d[st..p + 9]).into_owned());
                 }
@@ -69,16 +85,36 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         rep = rep.loc(Location::file(f.name.clone()).fact(lib));
     }
     let snapshot_matches = snap.as_ref().map(|(h, _)| engine_hashes.contains(h));
-    let features = snap.as_ref().map(|(_, f)| f.split_whitespace().map(str::to_string).collect::<Vec<_>>()).unwrap_or_default();
-    let mode = if features.iter().any(|f| f == "product") { "release" } else if features.iter().any(|f| f == "debug") { "debug" } else { "?" };
+    let features = snap
+        .as_ref()
+        .map(|(_, f)| f.split_whitespace().map(str::to_string).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let mode = if features.iter().any(|f| f == "product") {
+        "release"
+    } else if features.iter().any(|f| f == "debug") {
+        "debug"
+    } else {
+        "?"
+    };
     if snap.is_none() {
-        rep = rep.limit("no_snapshot", "no se encontró el snapshot Dart en libapp.so (¿JIT/debug, ofuscado o lib separada?)");
+        rep = rep.limit(
+            "no_snapshot",
+            "no se encontró el snapshot Dart en libapp.so (¿JIT/debug, ofuscado o lib separada?)",
+        );
     }
     let obf = packages.is_empty() && snap.is_some();
     if obf {
-        rep = rep.limit("obfuscated", "sin rutas package: — probablemente compilado con --obfuscate / --split-debug-info");
+        rep = rep.limit(
+            "obfuscated",
+            "sin rutas package: — probablemente compilado con --obfuscate / --split-debug-info",
+        );
     }
-    rep.summary = format!("APK Flutter ({mode}): {} ABIs, snapshot {}, {} paquetes Dart", abis.iter().filter(|a| a["kind"] == "libapp").count(), snap.as_ref().map(|s| &s.0[..12]).unwrap_or("?"), packages.len());
+    rep.summary = format!(
+        "APK Flutter ({mode}): {} ABIs, snapshot {}, {} paquetes Dart",
+        abis.iter().filter(|a| a["kind"] == "libapp").count(),
+        snap.as_ref().map(|s| &s.0[..12]).unwrap_or("?"),
+        packages.len()
+    );
     rep.data = json!({
         "abis": abis, "snapshot_hash": snap.as_ref().map(|s| s.0.clone()), "snapshot_features": features, "build_mode": mode,
         "engine_snapshot_hashes": engine_hashes, "snapshot_matches_engine": snapshot_matches, "dart_version": dart_ver,

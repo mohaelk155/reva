@@ -11,7 +11,11 @@ pub fn residual_unknowns(s: &Session, ledger: &[Value], max: usize) -> Outcome {
     let a = &p.an;
     let mut items: Vec<Value> = Vec::new();
     let mut locs = Vec::new();
-    let unnamed = a.functions.iter().filter(|f| f.name.starts_with("sub_")).count();
+    let unnamed = a
+        .functions
+        .iter()
+        .filter(|f| f.name.starts_with("sub_"))
+        .count();
     if unnamed > 0 {
         items.push(json!({ "kind": "unnamed_functions", "count": unnamed, "total": a.functions.len(), "next": "reva_trace_feature / reva_analyze_function para darles nombre (reva_rename)" }));
     }
@@ -21,18 +25,34 @@ pub fn residual_unknowns(s: &Session, ledger: &[Value], max: usize) -> Outcome {
         if !v.is_empty() {
             indirect += v.len();
             if locs.len() < max {
-                locs.push(Location::addr(v[0]).function(f.name.clone()).fact(format!("{} llamadas/saltos indirectos sin resolver", v.len())));
+                locs.push(Location::addr(v[0]).function(f.name.clone()).fact(format!(
+                    "{} llamadas/saltos indirectos sin resolver",
+                    v.len()
+                )));
             }
         }
     }
     if indirect > 0 {
         items.push(json!({ "kind": "unresolved_indirect_calls", "count": indirect, "next": "reva_emulate / reva_trace_native_values en los sitios señalados" }));
     }
-    let heuristic_jt = a.functions.iter().flat_map(|f| f.jump_tables.iter()).filter(|j| !j.bounded).count();
+    let heuristic_jt = a
+        .functions
+        .iter()
+        .flat_map(|f| f.jump_tables.iter())
+        .filter(|j| !j.bounded)
+        .count();
     if heuristic_jt > 0 {
         items.push(json!({ "kind": "unbounded_jump_tables", "count": heuristic_jt }));
     }
-    let unresolved_msgsend = a.msgsends.iter().filter(|m| serde_json::to_value(m).ok().is_some_and(|v| v["imp"].is_null())).count();
+    let unresolved_msgsend = a
+        .msgsends
+        .iter()
+        .filter(|m| {
+            serde_json::to_value(m)
+                .ok()
+                .is_some_and(|v| v["imp"].is_null())
+        })
+        .count();
     if unresolved_msgsend > 0 {
         items.push(json!({ "kind": "unresolved_objc_messages", "count": unresolved_msgsend, "next": "receptores dinámicos: confirmar con emulación o captura" }));
     }

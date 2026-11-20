@@ -5,7 +5,10 @@ use serde_json::{json, Map, Value};
 use std::path::Path;
 
 pub fn is_plist(b: &[u8]) -> bool {
-    b.starts_with(b"bplist00") || (b.starts_with(b"<?xml") && reva_artifacts::util::find(&b[..b.len().min(512)], b"<plist").is_some()) || b.starts_with(b"<plist")
+    b.starts_with(b"bplist00")
+        || (b.starts_with(b"<?xml")
+            && reva_artifacts::util::find(&b[..b.len().min(512)], b"<plist").is_some())
+        || b.starts_with(b"<plist")
 }
 
 /// plist (binario o XML) → JSON.
@@ -20,12 +23,22 @@ fn conv(v: &plist::Value, depth: usize) -> Value {
     }
     match v {
         plist::Value::Array(a) => Value::Array(a.iter().map(|x| conv(x, depth + 1)).collect()),
-        plist::Value::Dictionary(d) => Value::Object(d.iter().map(|(k, x)| (k.clone(), conv(x, depth + 1))).collect::<Map<_, _>>()),
+        plist::Value::Dictionary(d) => Value::Object(
+            d.iter()
+                .map(|(k, x)| (k.clone(), conv(x, depth + 1)))
+                .collect::<Map<_, _>>(),
+        ),
         plist::Value::Boolean(b) => json!(b),
-        plist::Value::Data(d) => json!({ "data_base64_len": d.len(), "sha256": reva_artifacts::util::sha256(d) }),
+        plist::Value::Data(d) => {
+            json!({ "data_base64_len": d.len(), "sha256": reva_artifacts::util::sha256(d) })
+        }
         plist::Value::Date(d) => json!(d.to_xml_format()),
         plist::Value::Real(r) => json!(r),
-        plist::Value::Integer(i) => i.as_signed().map(|x| json!(x)).or_else(|| i.as_unsigned().map(|x| json!(x))).unwrap_or(Value::Null),
+        plist::Value::Integer(i) => i
+            .as_signed()
+            .map(|x| json!(x))
+            .or_else(|| i.as_unsigned().map(|x| json!(x)))
+            .unwrap_or(Value::Null),
         plist::Value::String(s) => json!(s),
         plist::Value::Uid(u) => json!({ "uid": u.get() }),
         _ => Value::Null,
@@ -44,17 +57,40 @@ pub fn info_summary(p: &Value) -> Value {
     let ats = &p["NSAppTransportSecurity"];
     let mut ats_issues = Vec::new();
     if ats["NSAllowsArbitraryLoads"] == json!(true) {
-        ats_issues.push("NSAllowsArbitraryLoads=true (HTTP en claro permitido globalmente)".to_string());
+        ats_issues
+            .push("NSAllowsArbitraryLoads=true (HTTP en claro permitido globalmente)".to_string());
     }
     if let Some(d) = ats["NSExceptionDomains"].as_object() {
         for (dom, cfg) in d {
-            if cfg["NSExceptionAllowsInsecureHTTPLoads"] == json!(true) || cfg["NSTemporaryExceptionAllowsInsecureHTTPLoads"] == json!(true) {
+            if cfg["NSExceptionAllowsInsecureHTTPLoads"] == json!(true)
+                || cfg["NSTemporaryExceptionAllowsInsecureHTTPLoads"] == json!(true)
+            {
                 ats_issues.push(format!("HTTP permitido para {dom}"));
             }
         }
     }
-    let usage: Map<String, Value> = p.as_object().map(|o| o.iter().filter(|(k, _)| k.ends_with("UsageDescription")).map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
-    let schemes: Vec<Value> = p["CFBundleURLTypes"].as_array().map(|a| a.iter().flat_map(|t| t["CFBundleURLSchemes"].as_array().cloned().unwrap_or_default()).collect()).unwrap_or_default();
+    let usage: Map<String, Value> = p
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter(|(k, _)| k.ends_with("UsageDescription"))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let schemes: Vec<Value> = p["CFBundleURLTypes"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .flat_map(|t| {
+                    t["CFBundleURLSchemes"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     json!({
         "bundle_id": p["CFBundleIdentifier"], "name": p["CFBundleDisplayName"].as_str().or(p["CFBundleName"].as_str()), "version": p["CFBundleShortVersionString"], "build": p["CFBundleVersion"],
         "executable": p["CFBundleExecutable"], "minimum_os": p["MinimumOSVersion"].as_str().or(p["LSMinimumSystemVersion"].as_str()), "platforms": p["CFBundleSupportedPlatforms"],
@@ -82,11 +118,20 @@ pub fn macho_entitlements(b: &[u8]) -> Option<Value> {
 
 /// Bundle .app (directorio).
 pub fn inspect_bundle(dir: &Path) -> Result<Value, String> {
-    let ip = [dir.join("Info.plist"), dir.join("Contents").join("Info.plist")].into_iter().find(|p| p.is_file()).ok_or("no hay Info.plist en el bundle")?;
+    let ip = [
+        dir.join("Info.plist"),
+        dir.join("Contents").join("Info.plist"),
+    ]
+    .into_iter()
+    .find(|p| p.is_file())
+    .ok_or("no hay Info.plist en el bundle")?;
     let info = plist_to_json(&std::fs::read(&ip).map_err(|e| e.to_string())?)?;
     let root = ip.parent().unwrap_or(dir).to_path_buf();
     let mut out = json!({ "info_plist": ip.to_string_lossy(), "summary": info_summary(&info) });
-    for mp in [root.join("embedded.mobileprovision"), root.join("embedded.provisionprofile")] {
+    for mp in [
+        root.join("embedded.mobileprovision"),
+        root.join("embedded.provisionprofile"),
+    ] {
         if let Ok(b) = std::fs::read(&mp) {
             if let Some(p) = embedded_plist(&b) {
                 out["provisioning"] = provision_summary(&p);
@@ -102,10 +147,25 @@ pub fn inspect_bundle(dir: &Path) -> Result<Value, String> {
         }
     }
     let list = |sub: &str| -> Vec<String> {
-        std::fs::read_dir(root.join(sub)).map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+        std::fs::read_dir(root.join(sub))
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default()
     };
     out["frameworks"] = json!(list("Frameworks"));
     out["plugins"] = json!(list("PlugIns"));
-    out["localizations"] = json!(std::fs::read_dir(&root).map(|rd| rd.flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".lproj").map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default());
+    out["localizations"] = json!(std::fs::read_dir(&root)
+        .map(|rd| rd
+            .flatten()
+            .filter_map(|e| e
+                .file_name()
+                .to_string_lossy()
+                .strip_suffix(".lproj")
+                .map(str::to_string))
+            .collect::<Vec<_>>())
+        .unwrap_or_default());
     Ok(out)
 }

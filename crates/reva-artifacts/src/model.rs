@@ -21,10 +21,38 @@ pub fn sniff_safetensors(i: &Input) -> bool {
 
 fn gguf_type(t: u32) -> &'static str {
     match t {
-        0 => "F32", 1 => "F16", 2 => "Q4_0", 3 => "Q4_1", 6 => "Q5_0", 7 => "Q5_1", 8 => "Q8_0", 9 => "Q8_1",
-        10 => "Q2_K", 11 => "Q3_K", 12 => "Q4_K", 13 => "Q5_K", 14 => "Q6_K", 15 => "Q8_K", 16 => "IQ2_XXS", 17 => "IQ2_XS",
-        18 => "IQ3_XXS", 19 => "IQ1_S", 20 => "IQ4_NL", 21 => "IQ3_S", 22 => "IQ2_S", 23 => "IQ4_XS", 24 => "I8", 25 => "I16",
-        26 => "I32", 27 => "I64", 28 => "F64", 29 => "IQ1_M", 30 => "BF16", 34 => "TQ1_0", 35 => "TQ2_0", 39 => "MXFP4",
+        0 => "F32",
+        1 => "F16",
+        2 => "Q4_0",
+        3 => "Q4_1",
+        6 => "Q5_0",
+        7 => "Q5_1",
+        8 => "Q8_0",
+        9 => "Q8_1",
+        10 => "Q2_K",
+        11 => "Q3_K",
+        12 => "Q4_K",
+        13 => "Q5_K",
+        14 => "Q6_K",
+        15 => "Q8_K",
+        16 => "IQ2_XXS",
+        17 => "IQ2_XS",
+        18 => "IQ3_XXS",
+        19 => "IQ1_S",
+        20 => "IQ4_NL",
+        21 => "IQ3_S",
+        22 => "IQ2_S",
+        23 => "IQ4_XS",
+        24 => "I8",
+        25 => "I16",
+        26 => "I32",
+        27 => "I64",
+        28 => "F64",
+        29 => "IQ1_M",
+        30 => "BF16",
+        34 => "TQ1_0",
+        35 => "TQ2_0",
+        39 => "MXFP4",
         _ => "?",
     }
 }
@@ -80,7 +108,14 @@ pub fn inspect_gguf(i: &Input) -> Result<Report, String> {
     let b = &i.bytes;
     let mut r = Rd::at(b, 4);
     let ver = r.u32le().ok_or("cabecera GGUF truncada")?;
-    let (nt, nkv) = if ver == 1 { (u64::from(r.u32le().unwrap_or(0)), u64::from(r.u32le().unwrap_or(0))) } else { (r.u64le().unwrap_or(0), r.u64le().unwrap_or(0)) };
+    let (nt, nkv) = if ver == 1 {
+        (
+            u64::from(r.u32le().unwrap_or(0)),
+            u64::from(r.u32le().unwrap_or(0)),
+        )
+    } else {
+        (r.u64le().unwrap_or(0), r.u64le().unwrap_or(0))
+    };
     let mut rep = Report::new("gguf", "", Value::Null);
     let mut kv = Map::new();
     for _ in 0..nkv.min(100_000) {
@@ -100,23 +135,46 @@ pub fn inspect_gguf(i: &Input) -> Result<Report, String> {
         let Some(nd) = r.u32le() else { break };
         let dims: Option<Vec<u64>> = (0..nd.min(8)).map(|_| r.u64le()).collect();
         let Some(dims) = dims else { break };
-        let (Some(t), Some(off)) = (r.u32le(), r.u64le()) else { break };
-        let n: u128 = dims.iter().try_fold(1u128, |a, &d| a.checked_mul(u128::from(d))).unwrap_or(0);
+        let (Some(t), Some(off)) = (r.u32le(), r.u64le()) else {
+            break;
+        };
+        let n: u128 = dims
+            .iter()
+            .try_fold(1u128, |a, &d| a.checked_mul(u128::from(d)))
+            .unwrap_or(0);
         params = params.saturating_add(n);
         *types.entry(gguf_type(t).into()).or_default() += 1;
         if tensors.len() < 2000 {
-            tensors.push(json!({ "name": name, "shape": dims, "type": gguf_type(t), "offset": off }));
+            tensors
+                .push(json!({ "name": name, "shape": dims, "type": gguf_type(t), "offset": off }));
         }
     }
     if tensors.len() as u64 != nt {
-        rep = rep.limit("tensor_list", format!("se leyeron {} de {nt} tensores (lista recortada o truncada)", tensors.len()));
+        rep = rep.limit(
+            "tensor_list",
+            format!(
+                "se leyeron {} de {nt} tensores (lista recortada o truncada)",
+                tensors.len()
+            ),
+        );
     }
-    let arch = kv.get("general.architecture").and_then(Value::as_str).unwrap_or("?").to_string();
-    let name = kv.get("general.name").and_then(Value::as_str).map(str::to_string);
+    let arch = kv
+        .get("general.architecture")
+        .and_then(Value::as_str)
+        .unwrap_or("?")
+        .to_string();
+    let name = kv
+        .get("general.name")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     let tmpl = kv.get("tokenizer.chat_template").is_some();
     // Los tokens del vocabulario se recortan arriba (array > 64).
     rep = rep.loc(Location::at_offset(0).fact(format!("GGUF v{ver}")));
-    rep.summary = format!("GGUF v{ver} {arch}{}: {nt} tensores, {} parámetros", name.as_ref().map(|n| format!(" ({n})")).unwrap_or_default(), human(params));
+    rep.summary = format!(
+        "GGUF v{ver} {arch}{}: {nt} tensores, {} parámetros",
+        name.as_ref().map(|n| format!(" ({n})")).unwrap_or_default(),
+        human(params)
+    );
     rep.data = json!({ "version": ver, "architecture": arch, "name": name, "tensor_count": nt, "kv_count": nkv, "parameters": params.to_string(), "tensor_types": types, "has_chat_template": tmpl, "metadata": kv, "tensors": tensors });
     rep.coverage = Coverage::complete(nt);
     Ok(rep)
@@ -128,7 +186,8 @@ pub fn inspect_safetensors(i: &Input) -> Result<Report, String> {
         return Err("no es un fichero safetensors".into());
     }
     let n = u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as usize;
-    let hdr: Map<String, Value> = serde_json::from_slice(&b[8..8 + n]).map_err(|e| format!("cabecera JSON inválida: {e}"))?;
+    let hdr: Map<String, Value> =
+        serde_json::from_slice(&b[8..8 + n]).map_err(|e| format!("cabecera JSON inválida: {e}"))?;
     let mut rep = Report::new("safetensors", "", Value::Null);
     let mut tensors = Vec::new();
     let mut params: u128 = 0;
@@ -139,13 +198,24 @@ pub fn inspect_safetensors(i: &Input) -> Result<Report, String> {
         if k == "__metadata__" {
             continue;
         }
-        let shape: Vec<u64> = v["shape"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
+        let shape: Vec<u64> = v["shape"]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default();
         let dt = v["dtype"].as_str().unwrap_or("?").to_string();
-        let off = v["data_offsets"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect::<Vec<_>>()).unwrap_or_default();
+        let off = v["data_offsets"]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_u64).collect::<Vec<_>>())
+            .unwrap_or_default();
         if off.len() != 2 || off[1] > data_len || off[0] > off[1] {
             bad += 1;
         }
-        params = params.saturating_add(shape.iter().try_fold(1u128, |a, &d| a.checked_mul(u128::from(d))).unwrap_or(0));
+        params = params.saturating_add(
+            shape
+                .iter()
+                .try_fold(1u128, |a, &d| a.checked_mul(u128::from(d)))
+                .unwrap_or(0),
+        );
         *dtypes.entry(dt.clone()).or_default() += 1;
         if tensors.len() < 2000 {
             tensors.push(json!({ "name": k, "dtype": dt, "shape": shape, "data_offsets": off }));
@@ -155,7 +225,13 @@ pub fn inspect_safetensors(i: &Input) -> Result<Report, String> {
         rep = rep.limit("bad_offsets", format!("{bad} tensores con offsets fuera del bloque de datos (fichero truncado o fragmento)"));
     }
     rep = rep.loc(Location::at_offset(8).fact(format!("cabecera JSON ({n} bytes)")));
-    rep.summary = format!("safetensors: {} tensores, {} parámetros, dtypes {}", hdr.len().saturating_sub(usize::from(hdr.contains_key("__metadata__"))), human(params), dtypes.keys().cloned().collect::<Vec<_>>().join("/"));
+    rep.summary = format!(
+        "safetensors: {} tensores, {} parámetros, dtypes {}",
+        hdr.len()
+            .saturating_sub(usize::from(hdr.contains_key("__metadata__"))),
+        human(params),
+        dtypes.keys().cloned().collect::<Vec<_>>().join("/")
+    );
     rep.data = json!({ "header_size": n, "metadata": hdr.get("__metadata__"), "parameters": params.to_string(), "dtypes": dtypes, "tensors": tensors });
     rep.coverage = Coverage::complete(hdr.len() as u64);
     Ok(rep)

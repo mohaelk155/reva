@@ -14,7 +14,10 @@ const CALL_KINDS: &[XrefKind] = &[XrefKind::Call, XrefKind::TailCall, XrefKind::
 /// Nodo: función local (por inicio) o import (stub).
 pub fn node_name(s: &Session, va: Va) -> String {
     let a = &s.p().an;
-    a.display_name(va).map(str::to_string).or_else(|| a.function(va).map(|f| f.name.clone())).unwrap_or_else(|| format!("sub_{va:X}"))
+    a.display_name(va)
+        .map(str::to_string)
+        .or_else(|| a.function(va).map(|f| f.name.clone()))
+        .unwrap_or_else(|| format!("sub_{va:X}"))
 }
 
 fn is_stub(s: &Session, va: Va) -> bool {
@@ -32,7 +35,17 @@ pub fn callees(s: &Session, f: &Function) -> Vec<(Va, Va, &'static str)> {
         }
         let tgt = a.function(x.to).map(|g| g.start).unwrap_or(x.to);
         if seen.insert((tgt, x.from)) {
-            out.push((tgt, x.from, if x.kind == XrefKind::ObjcMsgSend { "objc_msgsend" } else if x.kind == XrefKind::TailCall { "tail_call" } else { "call" }));
+            out.push((
+                tgt,
+                x.from,
+                if x.kind == XrefKind::ObjcMsgSend {
+                    "objc_msgsend"
+                } else if x.kind == XrefKind::TailCall {
+                    "tail_call"
+                } else {
+                    "call"
+                },
+            ));
         }
     }
     out
@@ -62,9 +75,15 @@ pub fn unresolved_indirect(s: &Session, f: &Function) -> Vec<Va> {
         .into_iter()
         .filter(|l| {
             let m = l.mnemonic.as_str();
-            let arm = matches!(m, "blr" | "blraa" | "blrab" | "blraaz" | "blrabz") || (matches!(m, "br" | "braa" | "brab" | "braaz" | "brabz") && f.jump_tables.iter().all(|j| j.branch != l.addr));
-            let x86 = (m == "call" || m == "jmp") && l.target.is_none() && !l.operands.trim_start().starts_with("0x");
-            (arm || x86) && !a.indirect_names.contains_key(&l.addr) && a.msgsend_at(l.addr).is_none()
+            let arm = matches!(m, "blr" | "blraa" | "blrab" | "blraaz" | "blrabz")
+                || (matches!(m, "br" | "braa" | "brab" | "braaz" | "brabz")
+                    && f.jump_tables.iter().all(|j| j.branch != l.addr));
+            let x86 = (m == "call" || m == "jmp")
+                && l.target.is_none()
+                && !l.operands.trim_start().starts_with("0x");
+            (arm || x86)
+                && !a.indirect_names.contains_key(&l.addr)
+                && a.msgsend_at(l.addr).is_none()
         })
         .map(|l| l.addr)
         .collect()
@@ -91,7 +110,13 @@ pub fn resolve_function(s: &Session, t: &str) -> Result<Va, String> {
 }
 
 /// Grafo de llamadas (todo el binario o alrededor de `root`).
-pub fn call_graph(s: &Session, root: Option<&str>, depth: usize, direction: &str, max_nodes: usize) -> Result<Outcome, String> {
+pub fn call_graph(
+    s: &Session,
+    root: Option<&str>,
+    depth: usize,
+    direction: &str,
+    max_nodes: usize,
+) -> Result<Outcome, String> {
     let a = &s.p().an;
     let mut nodes: BTreeMap<Va, usize> = BTreeMap::new();
     let mut edges: Vec<Value> = Vec::new();
@@ -159,7 +184,11 @@ pub fn call_graph(s: &Session, root: Option<&str>, depth: usize, direction: &str
                     }
                 }
             }
-            locs.push(Location::addr(start).function(node_name(s, start)).fact("raíz del grafo"));
+            locs.push(
+                Location::addr(start)
+                    .function(node_name(s, start))
+                    .fact("raíz del grafo"),
+            );
         }
     }
     edges.sort_by_key(Value::to_string);
@@ -167,17 +196,41 @@ pub fn call_graph(s: &Session, root: Option<&str>, depth: usize, direction: &str
     let nodes_v: Vec<Value> = nodes.iter().map(|(va, d)| json!({ "id": format!("{va:#x}"), "name": node_name(s, *va), "kind": if is_stub(s, *va) { "import" } else { "function" }, "depth": d })).collect();
     let mut lim = Vec::new();
     if indirect_total > 0 {
-        lim.push(Limitation::new("unresolved_indirect_calls", format!("{indirect_total} llamadas/saltos indirectos sin resolver: pueden faltar aristas")));
+        lim.push(Limitation::new(
+            "unresolved_indirect_calls",
+            format!(
+                "{indirect_total} llamadas/saltos indirectos sin resolver: pueden faltar aristas"
+            ),
+        ));
     }
     if truncated {
-        lim.push(Limitation::new("truncated", format!("límite de {max_nodes} nodos alcanzado")));
+        lim.push(Limitation::new(
+            "truncated",
+            format!("límite de {max_nodes} nodos alcanzado"),
+        ));
     }
-    let callee_status = if indirect_total == 0 && !truncated { Status::Complete } else { Status::Partial };
-    let rel = RelationshipCoverage { callers: if truncated { Status::Partial } else { Status::Complete }, callees: callee_status, references: Status::Unknown };
+    let callee_status = if indirect_total == 0 && !truncated {
+        Status::Complete
+    } else {
+        Status::Partial
+    };
+    let rel = RelationshipCoverage {
+        callers: if truncated {
+            Status::Partial
+        } else {
+            Status::Complete
+        },
+        callees: callee_status,
+        references: Status::Unknown,
+    };
     let n = nodes_v.len() as u64;
     Ok(Outcome {
         result: json!({ "nodes": nodes_v, "edges": edges, "unresolved_indirect": indirect_total, "direction": direction, "depth": depth }),
-        coverage: if truncated { Coverage::page(0, n, n + 1).with_note("grafo truncado") } else { Coverage::complete(n) },
+        coverage: if truncated {
+            Coverage::page(0, n, n + 1).with_note("grafo truncado")
+        } else {
+            Coverage::complete(n)
+        },
         locations: locs,
         limitations: lim,
         relationships: rel,
@@ -185,7 +238,13 @@ pub fn call_graph(s: &Session, root: Option<&str>, depth: usize, direction: &str
 }
 
 /// Rutas de llamada de `from` a `to` (BFS, hasta `max_paths` rutas simples).
-pub fn call_paths(s: &Session, from: &str, to: &str, max_depth: usize, max_paths: usize) -> Result<Outcome, String> {
+pub fn call_paths(
+    s: &Session,
+    from: &str,
+    to: &str,
+    max_depth: usize,
+    max_paths: usize,
+) -> Result<Outcome, String> {
     let a = &s.p().an;
     let src = resolve_function(s, from)?;
     let dst = resolve_function(s, to)?;
@@ -197,7 +256,9 @@ pub fn call_paths(s: &Session, from: &str, to: &str, max_depth: usize, max_paths
         if paths.len() >= max_paths || expanded > 200_000 {
             break;
         }
-        let Some(&(last, _)) = path.last() else { continue };
+        let Some(&(last, _)) = path.last() else {
+            continue;
+        };
         if last == dst && path.len() > 1 || (src == dst && path.len() > 1) {
             paths.push(path);
             continue;
@@ -242,14 +303,31 @@ pub fn call_paths(s: &Session, from: &str, to: &str, max_depth: usize, max_paths
     }
     let exhaustive = q.is_empty() && indirect == 0 && paths.len() < max_paths;
     if pv.is_empty() && !exhaustive {
-        lim.push(Limitation::new("no_path_not_proof", "no se encontró ruta, pero la búsqueda no fue exhaustiva: no prueba que no exista"));
+        lim.push(Limitation::new(
+            "no_path_not_proof",
+            "no se encontró ruta, pero la búsqueda no fue exhaustiva: no prueba que no exista",
+        ));
     }
     Ok(Outcome {
         result: json!({ "from": { "address": format!("{src:#x}"), "name": node_name(s, src) }, "to": { "address": format!("{dst:#x}"), "name": node_name(s, dst) }, "paths": pv, "max_depth": max_depth, "exhaustive": exhaustive }),
-        coverage: if exhaustive { Coverage::complete(pv.len() as u64) } else { Coverage::unknown("búsqueda limitada por profundidad, nº de rutas o llamadas indirectas") },
+        coverage: if exhaustive {
+            Coverage::complete(pv.len() as u64)
+        } else {
+            Coverage::unknown(
+                "búsqueda limitada por profundidad, nº de rutas o llamadas indirectas",
+            )
+        },
         locations: locs,
         limitations: lim,
-        relationships: RelationshipCoverage { callers: Status::Unknown, callees: if indirect == 0 { Status::Complete } else { Status::Partial }, references: Status::Unknown },
+        relationships: RelationshipCoverage {
+            callers: Status::Unknown,
+            callees: if indirect == 0 {
+                Status::Complete
+            } else {
+                Status::Partial
+            },
+            references: Status::Unknown,
+        },
     })
 }
 
@@ -274,7 +352,12 @@ pub fn entry_points(s: &Session) -> BTreeSet<Va> {
 }
 
 /// Construye rutas desde puntos de entrada hasta `target` (BFS inverso por llamantes).
-pub fn build_call_path(s: &Session, target: &str, max_depth: usize, max_paths: usize) -> Result<Outcome, String> {
+pub fn build_call_path(
+    s: &Session,
+    target: &str,
+    max_depth: usize,
+    max_paths: usize,
+) -> Result<Outcome, String> {
     let dst = resolve_function(s, target)?;
     let roots = entry_points(s);
     let mut found: Vec<Vec<(Va, Va)>> = Vec::new();
@@ -286,7 +369,9 @@ pub fn build_call_path(s: &Session, target: &str, max_depth: usize, max_paths: u
             break;
         }
         steps += 1;
-        let Some(&(head, _)) = path.last() else { continue };
+        let Some(&(head, _)) = path.last() else {
+            continue;
+        };
         let cs = callers(s, head);
         if (roots.contains(&head) && path.len() > 1) || cs.is_empty() {
             if cs.is_empty() && !roots.contains(&head) {
@@ -336,13 +421,22 @@ pub fn build_call_path(s: &Session, target: &str, max_depth: usize, max_paths: u
         coverage: Coverage::unknown("la búsqueda inversa se limita a llamadas estáticas"),
         locations: locs,
         limitations: lim,
-        relationships: RelationshipCoverage { callers: Status::Partial, callees: Status::Unknown, references: Status::Unknown },
+        relationships: RelationshipCoverage {
+            callers: Status::Partial,
+            callees: Status::Unknown,
+            references: Status::Unknown,
+        },
     })
 }
 
 /// Feature: semillas (strings, imports, funciones, clases que casan con la
 /// consulta) → funciones que las usan → llamantes (depth) y llamadas (1).
-pub fn trace_feature(s: &Session, query: &str, depth: usize, max_functions: usize) -> Result<Outcome, String> {
+pub fn trace_feature(
+    s: &Session,
+    query: &str,
+    depth: usize,
+    max_functions: usize,
+) -> Result<Outcome, String> {
     let p = s.p();
     let a = &p.an;
     let q = query.to_lowercase();
@@ -357,14 +451,26 @@ pub fn trace_feature(s: &Session, query: &str, depth: usize, max_functions: usiz
         }
     };
     for e in s.search.iter().filter(|e| e.key.contains(&q)).take(500) {
-        seeds.push(json!({ "kind": e.kind, "address": format!("{:#x}", e.address), "label": e.label }));
+        seeds.push(
+            json!({ "kind": e.kind, "address": format!("{:#x}", e.address), "label": e.label }),
+        );
         match e.kind {
             "string" => {
                 if let Some(st) = a.string_at(e.address) {
                     for x in a.string_xrefs(st) {
                         if let Some(f) = a.function_containing(x.from) {
-                            add(&mut fset, f.start, 0, format!("usa \"{}\"", e.label.chars().take(60).collect::<String>()));
-                            locs.push(Location::addr(x.from).function(f.name.clone()).fact(format!("referencia a \"{}\"", e.label.chars().take(60).collect::<String>())));
+                            add(
+                                &mut fset,
+                                f.start,
+                                0,
+                                format!("usa \"{}\"", e.label.chars().take(60).collect::<String>()),
+                            );
+                            locs.push(Location::addr(x.from).function(f.name.clone()).fact(
+                                format!(
+                                    "referencia a \"{}\"",
+                                    e.label.chars().take(60).collect::<String>()
+                                ),
+                            ));
                         }
                     }
                 }
@@ -372,7 +478,11 @@ pub fn trace_feature(s: &Session, query: &str, depth: usize, max_functions: usiz
             "import" | "symbol" => {
                 for (c, site) in callers(s, e.address) {
                     add(&mut fset, c, 0, format!("llama a {}", e.label));
-                    locs.push(Location::addr(site).function(node_name(s, c)).fact(format!("llamada a {}", e.label)));
+                    locs.push(
+                        Location::addr(site)
+                            .function(node_name(s, c))
+                            .fact(format!("llamada a {}", e.label)),
+                    );
                 }
             }
             "function" | "method" => {
@@ -381,7 +491,11 @@ pub fn trace_feature(s: &Session, query: &str, depth: usize, max_functions: usiz
                 }
             }
             "class" => {
-                for f in a.functions.iter().filter(|f| f.objc_method.as_deref().is_some_and(|m| m.contains(&format!("[{} ", e.label)))) {
+                for f in a.functions.iter().filter(|f| {
+                    f.objc_method
+                        .as_deref()
+                        .is_some_and(|m| m.contains(&format!("[{} ", e.label)))
+                }) {
                     add(&mut fset, f.start, 0, format!("método de {}", e.label));
                 }
             }
@@ -405,7 +519,11 @@ pub fn trace_feature(s: &Session, query: &str, depth: usize, max_functions: usiz
         }
         frontier = next;
     }
-    let core: Vec<Va> = fset.iter().filter(|(_, (d, _))| *d == 0).map(|(v, _)| *v).collect();
+    let core: Vec<Va> = fset
+        .iter()
+        .filter(|(_, (d, _))| *d == 0)
+        .map(|(v, _)| *v)
+        .collect();
     let mut callee_set: BTreeMap<Va, Vec<String>> = BTreeMap::new();
     for f in &core {
         if let Some(func) = a.function(*f) {
@@ -421,15 +539,25 @@ pub fn trace_feature(s: &Session, query: &str, depth: usize, max_functions: usiz
         lim.push(Limitation::new("no_seeds", format!("nada casa con \"{query}\" en funciones, strings, imports o clases (búsqueda por subcadena)")));
     }
     if fset.len() >= max_functions {
-        lim.push(Limitation::new("truncated", format!("límite de {max_functions} funciones")));
+        lim.push(Limitation::new(
+            "truncated",
+            format!("límite de {max_functions} funciones"),
+        ));
     }
-    lim.push(Limitation::new("lexical_seeds", "las semillas se eligen por subcadena: revisa las que no pertenezcan a la feature"));
+    lim.push(Limitation::new(
+        "lexical_seeds",
+        "las semillas se eligen por subcadena: revisa las que no pertenezcan a la feature",
+    ));
     Ok(Outcome {
         result: json!({ "query": query, "seeds": seeds, "functions": funcs, "core_callees": callees_v, "depth": depth }),
         coverage: Coverage::unknown("trazado heurístico a partir de semillas léxicas"),
         locations: locs.into_iter().take(500).collect(),
         limitations: lim,
-        relationships: RelationshipCoverage { callers: Status::Partial, callees: Status::Partial, references: Status::Complete },
+        relationships: RelationshipCoverage {
+            callers: Status::Partial,
+            callees: Status::Partial,
+            references: Status::Complete,
+        },
     })
 }
 
@@ -439,7 +567,15 @@ pub fn trace_ui_action(s: &Session, action: &str, depth: usize) -> Result<Outcom
     let p = s.p();
     let a = &p.an;
     let q = action.trim().to_string();
-    let imps: Vec<&Function> = a.functions.iter().filter(|f| f.objc_method.as_deref().is_some_and(|m| m.ends_with(&format!(" {q}]")) || m.contains(&format!(" {q}")) && q.contains(':'))).collect();
+    let imps: Vec<&Function> = a
+        .functions
+        .iter()
+        .filter(|f| {
+            f.objc_method.as_deref().is_some_and(|m| {
+                m.ends_with(&format!(" {q}]")) || m.contains(&format!(" {q}")) && q.contains(':')
+            })
+        })
+        .collect();
     let mut locs = Vec::new();
     let mut lim = Vec::new();
     // Registro: referencias al string del selector (methname) desde código.
@@ -447,8 +583,13 @@ pub fn trace_ui_action(s: &Session, action: &str, depth: usize) -> Result<Outcom
     for st in a.strings.iter().filter(|x| x.value == q) {
         for x in a.string_xrefs(st) {
             if let Some(f) = a.function_containing(x.from) {
-                registrations.push(json!({ "function": f.name, "address": format!("{:#x}", x.from) }));
-                locs.push(Location::addr(x.from).function(f.name.clone()).fact(format!("referencia al selector {q}")));
+                registrations
+                    .push(json!({ "function": f.name, "address": format!("{:#x}", x.from) }));
+                locs.push(
+                    Location::addr(x.from)
+                        .function(f.name.clone())
+                        .fact(format!("referencia al selector {q}")),
+                );
             }
         }
     }
@@ -461,7 +602,11 @@ pub fn trace_ui_action(s: &Session, action: &str, depth: usize) -> Result<Outcom
             .filter_map(|x| a.string_at(x.to).map(|st| st.value.clone()))
             .take(50)
             .collect();
-        locs.push(Location::addr(f.start).function(f.name.clone()).fact("IMP de la acción"));
+        locs.push(
+            Location::addr(f.start)
+                .function(f.name.clone())
+                .fact("IMP de la acción"),
+        );
         handlers.push(json!({ "method": f.objc_method, "address": format!("{:#x}", f.start), "strings": strings, "graph": g.result }));
         lim.extend(g.limitations);
     }
@@ -473,14 +618,25 @@ pub fn trace_ui_action(s: &Session, action: &str, depth: usize) -> Result<Outcom
     }
     Ok(Outcome {
         result: json!({ "action": q, "handlers": handlers, "registrations": registrations }),
-        coverage: Coverage::unknown("acciones conectadas en storyboards/XIB no se ven en el binario"),
+        coverage: Coverage::unknown(
+            "acciones conectadas en storyboards/XIB no se ven en el binario",
+        ),
         locations: locs,
         limitations: lim,
-        relationships: RelationshipCoverage { callers: Status::Partial, callees: Status::Partial, references: Status::Complete },
+        relationships: RelationshipCoverage {
+            callers: Status::Partial,
+            callees: Status::Partial,
+            references: Status::Complete,
+        },
     })
 }
 
 /// Índice de funciones por nombre (para comparaciones).
 pub fn function_index(s: &Session) -> HashMap<String, Va> {
-    s.p().an.functions.iter().map(|f| (f.name.clone(), f.start)).collect()
+    s.p()
+        .an
+        .functions
+        .iter()
+        .map(|f| (f.name.clone(), f.start))
+        .collect()
 }

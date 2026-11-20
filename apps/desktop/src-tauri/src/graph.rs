@@ -441,7 +441,11 @@ pub fn callgraph(s: &Session, req: &CgRequest) -> R<CallGraphView> {
             })
             .collect();
         set = all;
-        title = reva_core::t!("Clase {cls}: {} métodos", "Class {cls}: {} methods", imps.len());
+        title = reva_core::t!(
+            "Clase {cls}: {} métodos",
+            "Class {cls}: {} methods",
+            imps.len()
+        );
     } else {
         let center = match req.center.as_deref() {
             Some(c) => resolve_fn(s, c)?,
@@ -513,7 +517,10 @@ pub fn callgraph(s: &Session, req: &CgRequest) -> R<CallGraphView> {
                 name(&from),
                 name(&dest),
                 if swapped {
-                    reva_core::i18n::tr(" (invertido: el destino llama al origen)", " (reversed: the target calls the source)")
+                    reva_core::i18n::tr(
+                        " (invertido: el destino llama al origen)",
+                        " (reversed: the target calls the source)",
+                    )
                 } else {
                     ""
                 }

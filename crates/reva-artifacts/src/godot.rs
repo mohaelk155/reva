@@ -22,7 +22,11 @@ fn pck_start(b: &[u8]) -> Option<usize> {
         }
     }
     // Sección "pck" en ejecutables de Godot 4.
-    crate::util::sections(b).into_iter().find(|(n, _, _)| n == "pck" || n.ends_with(",pck")).map(|(_, o, _)| o).filter(|&o| b.get(o..o + 4) == Some(MAGIC))
+    crate::util::sections(b)
+        .into_iter()
+        .find(|(n, _, _)| n == "pck" || n.ends_with(",pck"))
+        .map(|(_, o, _)| o)
+        .filter(|&o| b.get(o..o + 4) == Some(MAGIC))
 }
 
 pub fn sniff(i: &Input) -> bool {
@@ -34,7 +38,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let base = pck_start(b).ok_or("no se encontró un PCK de Godot")?;
     let mut r = Rd::at(b, base + 4);
     let fmt = r.u32le().ok_or("cabecera truncada")?;
-    let (maj, min, pat) = (r.u32le().unwrap_or(0), r.u32le().unwrap_or(0), r.u32le().unwrap_or(0));
+    let (maj, min, pat) = (
+        r.u32le().unwrap_or(0),
+        r.u32le().unwrap_or(0),
+        r.u32le().unwrap_or(0),
+    );
     let mut rep = Report::new("godot_pck", "", Value::Null);
     let mut flags = 0u32;
     let mut file_base = 0u64;
@@ -61,21 +69,53 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         for _ in 0..n.min(500_000) {
             let Some(pl) = r.u32le() else { break };
             let Some(p) = r.bytes(pl as usize) else { break };
-            let path = String::from_utf8_lossy(p).trim_end_matches('\0').to_string();
-            let (Some(off), Some(size), Some(md5)) = (r.u64le(), r.u64le(), r.bytes(16)) else { break };
+            let path = String::from_utf8_lossy(p)
+                .trim_end_matches('\0')
+                .to_string();
+            let (Some(off), Some(size), Some(md5)) = (r.u64le(), r.u64le(), r.bytes(16)) else {
+                break;
+            };
             let fflags = if fmt >= 2 { r.u32le().unwrap_or(0) } else { 0 };
-            let abs = if rel_base || fmt >= 3 { base as u64 + file_base + off } else { base as u64 + off };
-            let ext = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+            let abs = if rel_base || fmt >= 3 {
+                base as u64 + file_base + off
+            } else {
+                base as u64 + off
+            };
+            let ext = path
+                .rsplit_once('.')
+                .map(|(_, e)| e.to_ascii_lowercase())
+                .unwrap_or_default();
             *by_ext.entry(ext).or_default() += 1;
             files.push(json!({ "path": path, "offset": abs, "size": size, "md5": hex(md5), "encrypted": fflags & 1 != 0, "removal": fflags & 2 != 0 }));
         }
     }
-    let scripts: Vec<&str> = files.iter().filter_map(|f| f["path"].as_str()).filter(|p| p.ends_with(".gd") || p.ends_with(".gdc") || p.ends_with(".gde") || p.ends_with(".cs")).collect();
-    if files.iter().any(|f| f["path"].as_str().is_some_and(|p| p.ends_with(".gde"))) || files.iter().any(|f| f["encrypted"] == json!(true)) {
-        rep = rep.limit("encrypted_files", "hay ficheros cifrados (.gde o flag de cifrado)");
+    let scripts: Vec<&str> = files
+        .iter()
+        .filter_map(|f| f["path"].as_str())
+        .filter(|p| {
+            p.ends_with(".gd") || p.ends_with(".gdc") || p.ends_with(".gde") || p.ends_with(".cs")
+        })
+        .collect();
+    if files
+        .iter()
+        .any(|f| f["path"].as_str().is_some_and(|p| p.ends_with(".gde")))
+        || files.iter().any(|f| f["encrypted"] == json!(true))
+    {
+        rep = rep.limit(
+            "encrypted_files",
+            "hay ficheros cifrados (.gde o flag de cifrado)",
+        );
     }
-    rep = rep.loc(Location::at_offset(base as u64).fact(format!("PCK formato {fmt}, Godot {maj}.{min}.{pat}")));
-    rep.summary = format!("PCK Godot {maj}.{min}.{pat} (formato {fmt}){}: {} ficheros, {} scripts", if base > 0 { " embebido" } else { "" }, files.len(), scripts.len());
+    rep = rep.loc(
+        Location::at_offset(base as u64)
+            .fact(format!("PCK formato {fmt}, Godot {maj}.{min}.{pat}")),
+    );
+    rep.summary = format!(
+        "PCK Godot {maj}.{min}.{pat} (formato {fmt}){}: {} ficheros, {} scripts",
+        if base > 0 { " embebido" } else { "" },
+        files.len(),
+        scripts.len()
+    );
     rep.data = json!({
         "offset": base, "embedded": base > 0, "pack_format": fmt, "engine_version": format!("{maj}.{min}.{pat}"),
         "flags": { "encrypted_directory": enc_dir, "relative_file_base": rel_base, "raw": flags }, "file_base": file_base,

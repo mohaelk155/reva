@@ -20,14 +20,20 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     if let Some(vn) = &e.verneed {
         for need in vn.iter() {
             let file = e.dynstrtab.get_at(need.vn_file).unwrap_or("?").to_string();
-            let vers: Vec<String> = need.iter().filter_map(|a| e.dynstrtab.get_at(a.vna_name).map(str::to_string)).collect();
+            let vers: Vec<String> = need
+                .iter()
+                .filter_map(|a| e.dynstrtab.get_at(a.vna_name).map(str::to_string))
+                .collect();
             verneed.push(json!({ "file": file, "versions": vers }));
         }
     }
     let mut verdef = Vec::new();
     if let Some(vd) = &e.verdef {
         for d in vd.iter() {
-            let names: Vec<String> = d.iter().filter_map(|a| e.dynstrtab.get_at(a.vda_name).map(str::to_string)).collect();
+            let names: Vec<String> = d
+                .iter()
+                .filter_map(|a| e.dynstrtab.get_at(a.vda_name).map(str::to_string))
+                .collect();
             verdef.push(json!({ "index": d.vd_ndx, "names": names }));
         }
     }
@@ -46,12 +52,16 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let mut imports = Vec::new();
     let mut exports = 0usize;
     for (k, s) in e.dynsyms.iter().enumerate() {
-        let Some(name) = e.dynstrtab.get_at(s.st_name) else { continue };
+        let Some(name) = e.dynstrtab.get_at(s.st_name) else {
+            continue;
+        };
         if name.is_empty() {
             continue;
         }
         if s.st_shndx == 0 {
-            let ver = versym.and_then(|v| v.get_at(k)).and_then(|v| ver_by_index.get(&(v.vs_val & 0x7fff)).cloned());
+            let ver = versym
+                .and_then(|v| v.get_at(k))
+                .and_then(|v| ver_by_index.get(&(v.vs_val & 0x7fff)).cloned());
             imports.push(json!({ "name": name, "version": ver, "weak": s.st_bind() == goblin::elf::sym::STB_WEAK }));
         } else if s.st_bind() != goblin::elf::sym::STB_LOCAL {
             exports += 1;
@@ -68,7 +78,10 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     )
     .cov(Coverage::complete(e.dynsyms.len() as u64));
     if e.dynamic.is_none() {
-        r = r.limit("static_binary", "sin sección .dynamic: binario estático (no hay dependencias dinámicas que listar)");
+        r = r.limit(
+            "static_binary",
+            "sin sección .dynamic: binario estático (no hay dependencias dinámicas que listar)",
+        );
     }
     for n in &needed {
         r = r.loc(Location::file(i.name.clone()).fact(format!("DT_NEEDED {n}")));

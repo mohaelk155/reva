@@ -31,25 +31,37 @@ impl<'a> Rd<'a> {
         self.bytes(1).and_then(|b| b.first().copied())
     }
     pub fn u16le(&mut self) -> Option<u16> {
-        self.bytes(2).and_then(|b| b.try_into().ok()).map(u16::from_le_bytes)
+        self.bytes(2)
+            .and_then(|b| b.try_into().ok())
+            .map(u16::from_le_bytes)
     }
     pub fn u32le(&mut self) -> Option<u32> {
-        self.bytes(4).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes)
+        self.bytes(4)
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_le_bytes)
     }
     pub fn u64le(&mut self) -> Option<u64> {
-        self.bytes(8).and_then(|b| b.try_into().ok()).map(u64::from_le_bytes)
+        self.bytes(8)
+            .and_then(|b| b.try_into().ok())
+            .map(u64::from_le_bytes)
     }
     pub fn i32le(&mut self) -> Option<i32> {
         self.u32le().map(|v| v as i32)
     }
     pub fn u16be(&mut self) -> Option<u16> {
-        self.bytes(2).and_then(|b| b.try_into().ok()).map(u16::from_be_bytes)
+        self.bytes(2)
+            .and_then(|b| b.try_into().ok())
+            .map(u16::from_be_bytes)
     }
     pub fn u32be(&mut self) -> Option<u32> {
-        self.bytes(4).and_then(|b| b.try_into().ok()).map(u32::from_be_bytes)
+        self.bytes(4)
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_be_bytes)
     }
     pub fn u64be(&mut self) -> Option<u64> {
-        self.bytes(8).and_then(|b| b.try_into().ok()).map(u64::from_be_bytes)
+        self.bytes(8)
+            .and_then(|b| b.try_into().ok())
+            .map(u64::from_be_bytes)
     }
     pub fn uleb(&mut self) -> Option<u64> {
         let mut r = 0u64;
@@ -158,7 +170,10 @@ pub fn ascii_strings(b: &[u8], min: usize, max_count: usize) -> Vec<(usize, Stri
             (true, None) => start = Some(i),
             (false, Some(s)) => {
                 if i - s >= min {
-                    out.push((s, String::from_utf8_lossy(b.get(s..i).unwrap_or(&[])).into_owned()));
+                    out.push((
+                        s,
+                        String::from_utf8_lossy(b.get(s..i).unwrap_or(&[])).into_owned(),
+                    ));
                     if out.len() >= max_count {
                         return out;
                     }
@@ -170,7 +185,10 @@ pub fn ascii_strings(b: &[u8], min: usize, max_count: usize) -> Vec<(usize, Stri
     }
     if let Some(s) = start {
         if b.len() - s >= min {
-            out.push((s, String::from_utf8_lossy(b.get(s..).unwrap_or(&[])).into_owned()));
+            out.push((
+                s,
+                String::from_utf8_lossy(b.get(s..).unwrap_or(&[])).into_owned(),
+            ));
         }
     }
     out
@@ -189,7 +207,11 @@ pub fn is_zip(b: &[u8]) -> bool {
 }
 
 /// Lee un ZIP; carga en memoria los ficheros que cumplan `want` (y ≤ `max_each` bytes).
-pub fn read_zip(b: &[u8], want: &dyn Fn(&str) -> bool, max_each: u64) -> Result<Vec<ZipFile>, String> {
+pub fn read_zip(
+    b: &[u8],
+    want: &dyn Fn(&str) -> bool,
+    max_each: u64,
+) -> Result<Vec<ZipFile>, String> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).map_err(|e| format!("ZIP: {e}"))?;
     let mut out = Vec::new();
     for i in 0..z.len().min(200_000) {
@@ -206,7 +228,12 @@ pub fn read_zip(b: &[u8], want: &dyn Fn(&str) -> bool, max_each: u64) -> Result<
         } else {
             None
         };
-        out.push(ZipFile { name, size, compressed, data });
+        out.push(ZipFile {
+            name,
+            size,
+            compressed,
+            data,
+        });
     }
     Ok(out)
 }
@@ -248,15 +275,22 @@ pub fn sections(b: &[u8]) -> Vec<(String, usize, usize)> {
         }
         Ok(Object::PE(p)) => {
             for s in &p.sections {
-                let name = String::from_utf8_lossy(&s.name).trim_end_matches('\0').to_string();
-                v.push((name, s.pointer_to_raw_data as usize, s.size_of_raw_data as usize));
+                let name = String::from_utf8_lossy(&s.name)
+                    .trim_end_matches('\0')
+                    .to_string();
+                v.push((
+                    name,
+                    s.pointer_to_raw_data as usize,
+                    s.size_of_raw_data as usize,
+                ));
             }
         }
         Ok(Object::Mach(goblin::mach::Mach::Binary(m))) => {
             for seg in &m.segments {
                 if let Ok(secs) = seg.sections() {
                     for (s, _) in secs {
-                        let name = format!("{},{}", s.segname().unwrap_or(""), s.name().unwrap_or(""));
+                        let name =
+                            format!("{},{}", s.segname().unwrap_or(""), s.name().unwrap_or(""));
                         v.push((name, s.offset as usize, s.size as usize));
                     }
                 }
@@ -270,6 +304,10 @@ pub fn sections(b: &[u8]) -> Vec<(String, usize, usize)> {
 pub fn section<'a>(b: &'a [u8], names: &[&str]) -> Option<&'a [u8]> {
     sections(b)
         .into_iter()
-        .find(|(n, _, _)| names.iter().any(|w| n == w || n.ends_with(&format!(",{w}"))))
+        .find(|(n, _, _)| {
+            names
+                .iter()
+                .any(|w| n == w || n.ends_with(&format!(",{w}")))
+        })
         .and_then(|(_, off, size)| b.get(off..off.checked_add(size)?))
 }

@@ -230,14 +230,22 @@ impl Db {
         let mut st = c
             .prepare("SELECT evidence_id, operation, json FROM evidence WHERE sha256 = ?1 AND arch = ?2 ORDER BY created DESC, evidence_id LIMIT ?3")
             .map_err(e)?;
-        let rows = st.query_map(params![k.sha256, k.arch, limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
+        let rows = st
+            .query_map(params![k.sha256, k.arch, limit as i64], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .map_err(e)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(e)
     }
 
     /// Una evidencia por id.
     pub fn evidence_by_id(&self, id: &str) -> R<Option<String>> {
         self.c()?
-            .query_row("SELECT json FROM evidence WHERE evidence_id = ?1", params![id], |r| r.get(0))
+            .query_row(
+                "SELECT json FROM evidence WHERE evidence_id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
             .optional()
             .map_err(e)
     }
@@ -278,7 +286,10 @@ mod tests {
     fn evidence_roundtrip() {
         let d = std::env::temp_dir().join(format!("reva-ev-{}.db", std::process::id()));
         let db = Db::open(&d).unwrap();
-        let k = Key { sha256: "ab".into(), arch: "arm64".into() };
+        let k = Key {
+            sha256: "ab".into(),
+            arch: "arm64".into(),
+        };
         db.save_evidence(&k, "ev_1", "op", "{}").unwrap();
         db.save_evidence(&k, "ev_1", "op", "{}").unwrap();
         assert_eq!(db.evidence(&k, 10).unwrap().len(), 1);

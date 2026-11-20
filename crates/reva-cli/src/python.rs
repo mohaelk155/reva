@@ -59,7 +59,9 @@ pub fn repl(file: &Path, arch: Option<&str>, code: Option<&str>) -> R<()> {
     }
     errln!(
         "Reva · Python {} ({}) · {}",
-        host.version, host.python, s.file_name
+        host.version,
+        host.python,
+        s.file_name
     );
     errln!("Módulos cargados: reva, idc, idautils, idaapi. Bloques: línea vacía para terminar. Ctrl+D para salir.");
     let stdin = std::io::stdin();

@@ -44,10 +44,21 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     for imp in &pe.imports {
         let dll = imp.dll.to_string();
         let lib = dll.to_ascii_lowercase();
-        let stem = lib.rsplit_once('.').map_or(lib.as_str(), |(s, e)| if matches!(e, "dll" | "ocx" | "sys") { s } else { lib.as_str() }).to_string();
+        let stem = lib
+            .rsplit_once('.')
+            .map_or(lib.as_str(), |(s, e)| {
+                if matches!(e, "dll" | "ocx" | "sys") {
+                    s
+                } else {
+                    lib.as_str()
+                }
+            })
+            .to_string();
         let by_ord = imp.ordinal != 0 && (imp.name.starts_with("ORDINAL") || imp.name.is_empty());
         let func = if by_ord {
-            ord_name(&stem, imp.ordinal).map(str::to_string).unwrap_or_else(|| format!("ord{}", imp.ordinal))
+            ord_name(&stem, imp.ordinal)
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("ord{}", imp.ordinal))
         } else {
             imp.name.to_string()
         };
@@ -65,13 +76,29 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             None => by_dll.push((dll, vec![entry])),
         }
     }
-    let imphash = if imp_parts.is_empty() { None } else { Some(md5(imp_parts.join(",").as_bytes())) };
-    let dlls: Vec<serde_json::Value> = by_dll.iter().map(|(d, f)| json!({ "dll": d, "count": f.len(), "functions": f })).collect();
-    let delay = pe.header.optional_header.and_then(|o| o.data_directories.get_delay_import_descriptor().copied()).is_some_and(|d| d.size > 0);
+    let imphash = if imp_parts.is_empty() {
+        None
+    } else {
+        Some(md5(imp_parts.join(",").as_bytes()))
+    };
+    let dlls: Vec<serde_json::Value> = by_dll
+        .iter()
+        .map(|(d, f)| json!({ "dll": d, "count": f.len(), "functions": f }))
+        .collect();
+    let delay = pe
+        .header
+        .optional_header
+        .and_then(|o| o.data_directories.get_delay_import_descriptor().copied())
+        .is_some_and(|d| d.size > 0);
     if delay {
         r = r.limit("delay_imports", "hay imports diferidos (delay-load): no se incluyen en la lista ni en el imphash (igual que pefile)");
     }
-    r.summary = format!("{} DLLs, {} imports, imphash {}", dlls.len(), imp_parts.len(), imphash.clone().unwrap_or_else(|| "—".into()));
+    r.summary = format!(
+        "{} DLLs, {} imports, imphash {}",
+        dlls.len(),
+        imp_parts.len(),
+        imphash.clone().unwrap_or_else(|| "—".into())
+    );
     r.data = json!({ "dlls": dlls, "import_count": imp_parts.len(), "imphash": imphash, "image_base": format!("{:#x}", base) });
     r.coverage = Coverage::complete(imp_parts.len() as u64);
     Ok(r)

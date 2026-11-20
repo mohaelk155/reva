@@ -3064,13 +3064,23 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "reva-analysis",
+ "reva-android",
+ "reva-artifacts",
  "reva-audit",
+ "reva-capture",
  "reva-core",
+ "reva-db",
  "reva-decomp",
  "reva-diff",
+ "reva-dotnet",
  "reva-engine",
  "reva-export",
+ "reva-firmware",
+ "reva-insight",
+ "reva-inspect",
  "reva-macho",
+ "reva-mcp",
+ "reva-web",
  "serde",
  "serde_json",
 ]
@@ -3256,6 +3266,21 @@ dependencies = [
 [[package]]
 name = "reva-mcp"
 version = "0.1.0"
+dependencies = [
+ "reva-analysis",
+ "reva-android",
+ "reva-artifacts",
+ "reva-capture",
+ "reva-core",
+ "reva-db",
+ "reva-dotnet",
+ "reva-engine",
+ "reva-firmware",
+ "reva-insight",
+ "reva-inspect",
+ "reva-web",
+ "serde_json",
+]
 
 [[package]]
 name = "reva-web"

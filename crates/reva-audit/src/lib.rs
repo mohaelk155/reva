@@ -9,8 +9,8 @@
 //! según llegan, sin esperar al final.
 
 pub mod codesign;
-pub mod i18n_en;
 pub mod crypto;
+pub mod i18n_en;
 pub mod report;
 pub mod stages;
 pub mod util;
@@ -395,7 +395,9 @@ pub fn run(
         let mut r = stages::run_stage(&ctx, st);
         r.elapsed_ms = t.elapsed().as_secs_f64() * 1000.0;
         for f in &r.findings {
-            on(Event::Finding { finding: f.localized(lang) });
+            on(Event::Finding {
+                finding: f.localized(lang),
+            });
         }
         on(Event::Finished {
             stage: st,

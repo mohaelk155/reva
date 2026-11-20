@@ -75,7 +75,9 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     if positions.is_empty() {
         return Err("no se encontró la marca d3n0l4nd".into());
     }
-    let section = crate::util::sections(b).into_iter().find(|(n, _, _)| n.contains("d3n0l4nd"));
+    let section = crate::util::sections(b)
+        .into_iter()
+        .find(|(n, _, _)| n.contains("d3n0l4nd"));
     let layout = if section.is_some() {
         "section"
     } else if rfind(b, MAGIC).is_some_and(|p| p + 40 >= b.len()) {
@@ -85,9 +87,18 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     };
     let meta = metadata_json(b);
     let mut modules: Vec<String> = Vec::new();
-    for pat in [&b"file:///"[..], b"https://deno.land/", b"https://jsr.io/", b"npm:/"] {
+    for pat in [
+        &b"file:///"[..],
+        b"https://deno.land/",
+        b"https://jsr.io/",
+        b"npm:/",
+    ] {
         for p in find_all(b, pat, 5000) {
-            let end = b[p..].iter().take(512).position(|&c| c == 0 || c == b'"' || c < 0x20).unwrap_or(0);
+            let end = b[p..]
+                .iter()
+                .take(512)
+                .position(|&c| c == 0 || c == b'"' || c < 0x20)
+                .unwrap_or(0);
             if end > pat.len() {
                 let s = String::from_utf8_lossy(&b[p..p + end]).into_owned();
                 if !modules.contains(&s) {
@@ -97,7 +108,14 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         }
     }
     modules.sort();
-    let deno_ver = find(b, b"Deno/").and_then(|p| crate::util::cstr_at(b, p + 5, 32)).map(|v| v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-')).next().unwrap_or("").to_string());
+    let deno_ver = find(b, b"Deno/")
+        .and_then(|p| crate::util::cstr_at(b, p + 5, 32))
+        .map(|v| {
+            v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-'))
+                .next()
+                .unwrap_or("")
+                .to_string()
+        });
     if let Some((off, _)) = &meta {
         rep = rep.loc(Location::at_offset(*off as u64).fact("metadatos de deno compile (JSON)"));
     } else {
@@ -106,11 +124,23 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     for p in &positions {
         rep = rep.loc(Location::at_offset(*p as u64).fact("marca d3n0l4nd"));
     }
-    let entry = meta.as_ref().and_then(|(_, m)| m["entrypoint_key"].as_str().or(m["entrypoint"].as_str()).map(str::to_string));
-    rep.summary = format!("binario deno compile ({layout}), entrada {}, {} módulos referenciados", entry.clone().unwrap_or_else(|| "?".into()), modules.len());
+    let entry = meta.as_ref().and_then(|(_, m)| {
+        m["entrypoint_key"]
+            .as_str()
+            .or(m["entrypoint"].as_str())
+            .map(str::to_string)
+    });
+    rep.summary = format!(
+        "binario deno compile ({layout}), entrada {}, {} módulos referenciados",
+        entry.clone().unwrap_or_else(|| "?".into()),
+        modules.len()
+    );
     rep.data = json!({
         "layout": layout, "magic_offsets": positions, "section": section.map(|(n, o, s)| json!({ "name": n, "offset": o, "size": s })),
         "metadata": meta.map(|(_, m)| m), "entrypoint": entry, "modules": modules, "deno_version": deno_ver,
     });
-    Ok(rep.limit("eszip_not_decoded", "el contenido de los módulos (eszip) no se extrae; se listan especificadores"))
+    Ok(rep.limit(
+        "eszip_not_decoded",
+        "el contenido de los módulos (eszip) no se extrae; se listan especificadores",
+    ))
 }

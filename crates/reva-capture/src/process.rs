@@ -38,7 +38,11 @@ pub fn plan(target: &str, platform: &str, seconds: u32, focus: &[&str]) -> Value
             if f("process") {
                 sets.push("process");
             }
-            let set = if sets.is_empty() { "all".to_string() } else { sets.join(",") };
+            let set = if sets.is_empty() {
+                "all".to_string()
+            } else {
+                sets.join(",")
+            };
             steps.push(json!({ "tool": "strace", "command": format!("timeout {secs} strace -f -tt -s 256 -e trace={set} -o strace.txt -- {target}") }));
             if f("network") {
                 steps.push(json!({ "tool": "tcpdump", "command": format!("sudo timeout {secs} tcpdump -i any -w capture.pcap") }));
@@ -93,12 +97,26 @@ pub fn parse_strace(text: &str) -> Value {
             }
         }
         match sys.as_str() {
-            "open" | "openat" | "creat" | "stat" | "lstat" | "newfstatat" | "access" | "faccessat" | "unlink" | "unlinkat" | "rename" | "mkdir" | "readlink" => {
+            "open" | "openat" | "creat" | "stat" | "lstat" | "newfstatat" | "access"
+            | "faccessat" | "unlink" | "unlinkat" | "rename" | "mkdir" | "readlink" => {
                 if let Some(p) = path_re.captures(args).and_then(|x| x.get(1)) {
                     let e = files.entry(p.as_str().to_string()).or_insert((0, vec![]));
                     e.0 += 1;
-                    let op = if sys.starts_with("open") && args.contains("O_WRONLY") || args.contains("O_RDWR") || args.contains("O_CREAT") { "write" } else if sys.starts_with("unlink") { "delete" } else { "read" };
-                    let tag = if ret.starts_with('-') { format!("{op}:fail") } else { op.to_string() };
+                    let op = if sys.starts_with("open") && args.contains("O_WRONLY")
+                        || args.contains("O_RDWR")
+                        || args.contains("O_CREAT")
+                    {
+                        "write"
+                    } else if sys.starts_with("unlink") {
+                        "delete"
+                    } else {
+                        "read"
+                    };
+                    let tag = if ret.starts_with('-') {
+                        format!("{op}:fail")
+                    } else {
+                        op.to_string()
+                    };
                     if !e.1.contains(&tag) {
                         e.1.push(tag);
                     }
@@ -111,7 +129,9 @@ pub fn parse_strace(text: &str) -> Value {
                     *conns.entry(format!("{sys} {ip}:{port}")).or_default() += 1;
                 } else if args.contains("AF_UNIX") {
                     if let Some(p) = path_re.captures(args).and_then(|x| x.get(1)) {
-                        *conns.entry(format!("{sys} unix:{}", p.as_str())).or_default() += 1;
+                        *conns
+                            .entry(format!("{sys} unix:{}", p.as_str()))
+                            .or_default() += 1;
                     }
                 }
             }
@@ -136,7 +156,9 @@ pub fn parse_strace(text: &str) -> Value {
 /// Process Monitor exportado a CSV.
 pub fn parse_procmon_csv(text: &str) -> Value {
     let mut lines = text.lines();
-    let Some(head) = lines.next() else { return Value::Null };
+    let Some(head) = lines.next() else {
+        return Value::Null;
+    };
     let split = |l: &str| -> Vec<String> {
         let mut out = Vec::new();
         let mut cur = String::new();
@@ -153,7 +175,9 @@ pub fn parse_procmon_csv(text: &str) -> Value {
     };
     let h = split(head.trim_start_matches('\u{feff}'));
     let col = |n: &str| h.iter().position(|x| x == n);
-    let (Some(op), Some(path)) = (col("Operation"), col("Path")) else { return json!({ "error": "CSV sin columnas Operation/Path" }) };
+    let (Some(op), Some(path)) = (col("Operation"), col("Path")) else {
+        return json!({ "error": "CSV sin columnas Operation/Path" });
+    };
     let res = col("Result");
     let pname = col("Process Name");
     let mut ops: BTreeMap<String, u64> = BTreeMap::new();
@@ -165,7 +189,9 @@ pub fn parse_procmon_csv(text: &str) -> Value {
     let mut n = 0usize;
     for l in lines {
         let r = split(l);
-        let (Some(o), Some(p)) = (r.get(op), r.get(path)) else { continue };
+        let (Some(o), Some(p)) = (r.get(op), r.get(path)) else {
+            continue;
+        };
         n += 1;
         *ops.entry(o.clone()).or_default() += 1;
         if let Some(pn) = pname.and_then(|i| r.get(i)) {
@@ -182,14 +208,27 @@ pub fn parse_procmon_csv(text: &str) -> Value {
             *net.entry(format!("{o} {p}")).or_insert(0u64) += 1;
         } else if o == "Process Create" {
             created.push(p.clone());
-        } else if o.contains("File") || o == "ReadFile" || o == "WriteFile" || o == "SetDispositionInformationFile" {
+        } else if o.contains("File")
+            || o == "ReadFile"
+            || o == "WriteFile"
+            || o == "SetDispositionInformationFile"
+        {
             let e = files.entry(p.clone()).or_default();
             if !e.contains(o) && e.len() < 8 {
                 e.push(o.clone());
             }
         }
     }
-    let persistence: Vec<&String> = reg.keys().filter(|k| { let l = k.to_ascii_lowercase(); l.contains("\\currentversion\\run") || l.contains("\\services\\") || l.contains("winlogon") || l.contains("image file execution options") }).collect();
+    let persistence: Vec<&String> = reg
+        .keys()
+        .filter(|k| {
+            let l = k.to_ascii_lowercase();
+            l.contains("\\currentversion\\run")
+                || l.contains("\\services\\")
+                || l.contains("winlogon")
+                || l.contains("image file execution options")
+        })
+        .collect();
     json!({
         "events": n, "operations": ops, "processes": procs, "process_create": created,
         "registry": reg.iter().take(5000).map(|(k, v)| json!({ "key": k, "ops": v })).collect::<Vec<_>>(), "persistence_keys": persistence,

@@ -28,7 +28,11 @@ fn etf(r: &mut Rd<'_>, depth: usize) -> Option<Value> {
             json!(String::from_utf8_lossy(r.bytes(n)?))
         }
         104 | 105 => {
-            let n = if tag == 104 { usize::from(r.u8()?) } else { r.u32be()? as usize };
+            let n = if tag == 104 {
+                usize::from(r.u8()?)
+            } else {
+                r.u32be()? as usize
+            };
             let mut v = Vec::new();
             for _ in 0..n.min(10_000) {
                 v.push(etf(r, depth + 1)?);
@@ -72,7 +76,12 @@ fn etf(r: &mut Rd<'_>, depth: usize) -> Option<Value> {
             for _ in 0..n.min(10_000) {
                 let k = etf(r, depth + 1)?;
                 let v = etf(r, depth + 1)?;
-                m.insert(k.as_str().map(str::to_string).unwrap_or_else(|| k.to_string()), v);
+                m.insert(
+                    k.as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| k.to_string()),
+                    v,
+                );
             }
             Value::Object(m)
         }
@@ -108,7 +117,9 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         let start = r.pos;
         let id = String::from_utf8_lossy(r.bytes(4).unwrap_or(b"????")).into_owned();
         let Some(len) = r.u32be() else { break };
-        let Some(body) = r.bytes(len as usize) else { break };
+        let Some(body) = r.bytes(len as usize) else {
+            break;
+        };
         let _ = r.skip((4 - len as usize % 4) % 4);
         chunks.push((id, start, body));
     }
@@ -135,7 +146,12 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             atoms.push(String::from_utf8_lossy(s).into_owned());
         }
     }
-    let atom = |k: u32| atoms.get((k as usize).wrapping_sub(1)).cloned().unwrap_or_else(|| format!("atom#{k}"));
+    let atom = |k: u32| {
+        atoms
+            .get((k as usize).wrapping_sub(1))
+            .cloned()
+            .unwrap_or_else(|| format!("atom#{k}"))
+    };
     let module = atoms.first().cloned().unwrap_or_else(|| "?".into());
     let triples = |id: &str, with_mod: bool| -> Vec<Value> {
         let Some(d) = chunk(id) else { return vec![] };
@@ -144,10 +160,14 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         let mut out = Vec::new();
         for _ in 0..n.min(1_000_000) {
             if with_mod {
-                let (Some(m), Some(f), Some(a)) = (t.u32be(), t.u32be(), t.u32be()) else { break };
+                let (Some(m), Some(f), Some(a)) = (t.u32be(), t.u32be(), t.u32be()) else {
+                    break;
+                };
                 out.push(json!({ "module": atom(m), "function": atom(f), "arity": a }));
             } else {
-                let (Some(f), Some(a), Some(l)) = (t.u32be(), t.u32be(), t.u32be()) else { break };
+                let (Some(f), Some(a), Some(l)) = (t.u32be(), t.u32be(), t.u32be()) else {
+                    break;
+                };
                 out.push(json!({ "function": atom(f), "arity": a, "label": l }));
             }
         }
@@ -159,11 +179,15 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let mut code = Value::Null;
     if let Some(c) = chunk("Code") {
         let mut cr = Rd::new(c);
-        let (hl, fmt, maxop, labels, funcs) = (cr.u32be(), cr.u32be(), cr.u32be(), cr.u32be(), cr.u32be());
+        let (hl, fmt, maxop, labels, funcs) =
+            (cr.u32be(), cr.u32be(), cr.u32be(), cr.u32be(), cr.u32be());
         code = json!({ "header_len": hl, "format": fmt, "max_opcode": maxop, "labels": labels, "functions": funcs, "bytes": c.len() });
     }
     let literals = chunk("LitT").map(|l| {
-        let n = l.get(..4).map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]])).unwrap_or(0);
+        let n = l
+            .get(..4)
+            .map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]))
+            .unwrap_or(0);
         json!({ "compressed_size": l.len(), "uncompressed_size": n })
     });
     let attrs = chunk("Attr").and_then(decode_etf);
@@ -172,13 +196,28 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let has_docs = chunk("Docs").is_some();
     let has_debug = chunk("Dbgi").is_some() || chunk("Abst").is_some();
     if !has_debug {
-        rep = rep.limit("no_abstract_code", "sin Dbgi/Abst: no se puede reconstruir el código fuente; solo hay bytecode BEAM");
+        rep = rep.limit(
+            "no_abstract_code",
+            "sin Dbgi/Abst: no se puede reconstruir el código fuente; solo hay bytecode BEAM",
+        );
     }
     for (id, off, body) in &chunks {
-        rep = rep.loc(Location::at_offset(*off as u64).fact(format!("chunk {id} ({} bytes)", body.len())));
+        rep = rep.loc(
+            Location::at_offset(*off as u64).fact(format!("chunk {id} ({} bytes)", body.len())),
+        );
     }
     let elixir = module.starts_with("Elixir.");
-    rep.summary = format!("{} {module}: {} exports, {} imports, {} átomos", if elixir { "módulo Elixir" } else { "módulo Erlang" }, exports.len(), imports.len(), atoms.len());
+    rep.summary = format!(
+        "{} {module}: {} exports, {} imports, {} átomos",
+        if elixir {
+            "módulo Elixir"
+        } else {
+            "módulo Erlang"
+        },
+        exports.len(),
+        imports.len(),
+        atoms.len()
+    );
     rep.data = json!({
         "module": module, "language": if elixir { "elixir" } else { "erlang" },
         "chunks": chunks.iter().map(|(id, off, body)| json!({ "id": id, "offset": off, "size": body.len() })).collect::<Vec<_>>(),

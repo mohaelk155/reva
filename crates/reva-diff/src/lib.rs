@@ -1056,7 +1056,10 @@ const DIFF_EN: &[(&str, &str)] = &[
     ("Funciones nuevas", "Added functions"),
     ("Funciones eliminadas", "Removed functions"),
     ("Clases y métodos", "Classes and methods"),
-    ("Claves, constantes y secretos", "Keys, constants and secrets"),
+    (
+        "Claves, constantes y secretos",
+        "Keys, constants and secrets",
+    ),
     ("Claves/constantes cambiadas", "Changed keys/constants"),
     ("Claves y constantes", "Keys and constants"),
     ("Strings nuevas", "Added strings"),
@@ -1084,7 +1087,11 @@ const DIFF_EN: &[(&str, &str)] = &[
 
 pub fn render(r: &DiffResult, format: &str) -> Result<String, String> {
     let out = render_es(r, format)?;
-    Ok(if reva_core::i18n::is_en() && format != "json" { reva_core::i18n::replace_phrases(&out, DIFF_EN) } else { out })
+    Ok(if reva_core::i18n::is_en() && format != "json" {
+        reva_core::i18n::replace_phrases(&out, DIFF_EN)
+    } else {
+        out
+    })
 }
 
 fn render_es(r: &DiffResult, format: &str) -> Result<String, String> {

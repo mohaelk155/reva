@@ -1,21 +1,14 @@
-//! `reva mcp [binario]`: servidor MCP (Model Context Protocol) por stdio para que
-//! un asistente (Claude Desktop, Claude Code…) consulte el binario directamente:
-//! funciones, desensamblado, xrefs, strings, clases, ANALIZAR TODO, emulación…
-//!
-//! Configuración (Claude Desktop / Claude Code):
-//! ```json
-//! { "mcpServers": { "reva": { "command": "reva", "args": ["mcp", "/ruta/al/binario"] } } }
-//! ```
+//! Las 16 herramientas originales de `reva mcp` (sin cambios de salida).
 
 // `valor["clave"]` de serde_json no hace panic al leer (devuelve Null); aquí solo se lee.
 #![allow(clippy::indexing_slicing)]
 
-use crate::R;
 use reva_engine::{rpc, Session};
 use serde_json::{json, Value};
-use std::io::{BufRead, Write};
 
-fn tools() -> Value {
+type R<T> = Result<T, String>;
+
+pub fn tools() -> Value {
     let s = |props: Value, req: &[&str]| json!({ "type": "object", "properties": props, "required": req });
     let target = json!({ "type": "string", "description": "Nombre (_main, -[Clase sel], sub_…) o dirección 0x…" });
     json!([
@@ -56,7 +49,7 @@ fn arg_u64(a: &Value, k: &str, d: u64) -> u64 {
     a.get(k).and_then(Value::as_u64).unwrap_or(d)
 }
 
-fn hexify(v: &mut Value) {
+pub fn hexify(v: &mut Value) {
     // Direcciones como "0x…": más legibles para el modelo.
     match v {
         Value::Object(m) => {
@@ -88,7 +81,7 @@ fn hexify(v: &mut Value) {
     }
 }
 
-fn call_tool(sess: &mut Option<Session>, name: &str, a: &Value) -> R<Value> {
+pub fn call_tool(sess: &mut Option<Session>, name: &str, a: &Value) -> R<Value> {
     if name == "reva_open" {
         let path = arg_str(a, "path").ok_or("falta path")?;
         let s = Session::open_persistent(
@@ -323,63 +316,4 @@ fn call_tool(sess: &mut Option<Session>, name: &str, a: &Value) -> R<Value> {
         }
         other => return Err(format!("herramienta desconocida: {other}")),
     })
-}
-
-/// Bucle del servidor (JSON-RPC 2.0 por líneas en stdin/stdout).
-pub fn serve(file: Option<&std::path::Path>, arch: Option<&str>) -> R<()> {
-    let mut sess = match file {
-        Some(f) => Some(Session::open_persistent(f, arch, Session::default_db())?),
-        None => None,
-    };
-    let stdin = std::io::stdin();
-    let mut out = std::io::stdout().lock();
-    for line in stdin.lock().lines() {
-        let line = line.map_err(|e| e.to_string())?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let Ok(msg) = serde_json::from_str::<Value>(&line) else {
-            let _ = writeln!(
-                out,
-                "{}",
-                json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "JSON inválido" } })
-            );
-            continue;
-        };
-        let Some(id) = msg.get("id").cloned() else {
-            continue;
-        }; // notificaciones
-        let method = msg["method"].as_str().unwrap_or("");
-        let params = msg.get("params").cloned().unwrap_or(json!({}));
-        let reply = match method {
-            "initialize" => json!({ "jsonrpc": "2.0", "id": id, "result": {
-                "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": "reva", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Reva: análisis de binarios Mach-O (iOS/macOS). Usa reva_info para empezar, reva_function para leer código, reva_xrefs para seguir referencias y reva_audit para un informe completo."
-            }}),
-            "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
-            "tools/list" => json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": tools() } }),
-            "tools/call" => {
-                let name = params["name"].as_str().unwrap_or("");
-                let args = params.get("arguments").cloned().unwrap_or(json!({}));
-                match call_tool(&mut sess, name, &args) {
-                    Ok(mut v) => {
-                        hexify(&mut v);
-                        let text = serde_json::to_string_pretty(&v).unwrap_or_default();
-                        json!({ "jsonrpc": "2.0", "id": id, "result": { "content": [{ "type": "text", "text": text }] } })
-                    }
-                    Err(e) => {
-                        json!({ "jsonrpc": "2.0", "id": id, "result": { "content": [{ "type": "text", "text": e }], "isError": true } })
-                    }
-                }
-            }
-            _ => {
-                json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": format!("método no soportado: {method}") } })
-            }
-        };
-        writeln!(out, "{reply}").map_err(|e| e.to_string())?;
-        out.flush().map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }

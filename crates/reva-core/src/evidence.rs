@@ -57,17 +57,35 @@ pub struct Coverage {
 
 impl Coverage {
     pub fn complete(n: u64) -> Self {
-        Coverage { status: Status::Complete, examined: Some(n), total: Some(n), next_offset: None, exhausted: true, note: None }
+        Coverage {
+            status: Status::Complete,
+            examined: Some(n),
+            total: Some(n),
+            next_offset: None,
+            exhausted: true,
+            note: None,
+        }
     }
     pub fn unknown(note: impl Into<String>) -> Self {
-        Coverage { status: Status::Unknown, examined: None, total: None, next_offset: None, exhausted: false, note: Some(note.into()) }
+        Coverage {
+            status: Status::Unknown,
+            examined: None,
+            total: None,
+            next_offset: None,
+            exhausted: false,
+            note: Some(note.into()),
+        }
     }
     /// Página `[offset, offset+shown)` de `total` elementos.
     pub fn page(offset: u64, shown: u64, total: u64) -> Self {
         let end = offset + shown;
         let exhausted = end >= total;
         Coverage {
-            status: if offset == 0 && exhausted { Status::Complete } else { Status::Partial },
+            status: if offset == 0 && exhausted {
+                Status::Complete
+            } else {
+                Status::Partial
+            },
             examined: Some(shown),
             total: Some(total),
             next_offset: (!exhausted).then_some(end),
@@ -91,7 +109,11 @@ pub struct RelationshipCoverage {
 
 impl Default for RelationshipCoverage {
     fn default() -> Self {
-        RelationshipCoverage { callers: Status::Unknown, callees: Status::Unknown, references: Status::Unknown }
+        RelationshipCoverage {
+            callers: Status::Unknown,
+            callees: Status::Unknown,
+            references: Status::Unknown,
+        }
     }
 }
 
@@ -146,13 +168,34 @@ pub struct Location {
 
 impl Location {
     pub fn addr(va: u64) -> Self {
-        Location { address: Some(format!("{va:#x}")), function: None, path: None, offset: None, fact: None, kind: Kind::Observed }
+        Location {
+            address: Some(format!("{va:#x}")),
+            function: None,
+            path: None,
+            offset: None,
+            fact: None,
+            kind: Kind::Observed,
+        }
     }
     pub fn file(path: impl Into<String>) -> Self {
-        Location { address: None, function: None, path: Some(path.into()), offset: None, fact: None, kind: Kind::Observed }
+        Location {
+            address: None,
+            function: None,
+            path: Some(path.into()),
+            offset: None,
+            fact: None,
+            kind: Kind::Observed,
+        }
     }
     pub fn at_offset(off: u64) -> Self {
-        Location { address: None, function: None, path: None, offset: Some(off), fact: None, kind: Kind::Observed }
+        Location {
+            address: None,
+            function: None,
+            path: None,
+            offset: Some(off),
+            fact: None,
+            kind: Kind::Observed,
+        }
     }
     pub fn function(mut self, f: impl Into<String>) -> Self {
         self.function = Some(f.into());
@@ -184,7 +227,11 @@ pub struct Limitation {
 
 impl Limitation {
     pub fn new(code: &str, message: impl Into<String>) -> Self {
-        Limitation { code: code.into(), message: message.into(), affects: None }
+        Limitation {
+            code: code.into(),
+            message: message.into(),
+            affects: None,
+        }
     }
 }
 
@@ -289,7 +336,11 @@ impl Evidence {
         self
     }
     pub fn claim(mut self, statement: impl Into<String>, kind: Kind, support: Vec<String>) -> Self {
-        self.claims.push(Claim { statement: statement.into(), kind, support });
+        self.claims.push(Claim {
+            statement: statement.into(),
+            kind,
+            support,
+        });
         self
     }
     pub fn parent(mut self, id: &str) -> Self {
@@ -334,15 +385,21 @@ mod tests {
 
     #[test]
     fn identity_is_canonical_and_stable() {
-        let a = Evidence::new("list_strings", json!({"b": 2, "a": [1, {"y": 1, "x": 0}]})).coverage(Coverage::complete(2)).finish();
-        let b = Evidence::new("list_strings", json!({"a": [1, {"x": 0, "y": 1}], "b": 2})).coverage(Coverage::complete(2)).finish();
+        let a = Evidence::new("list_strings", json!({"b": 2, "a": [1, {"y": 1, "x": 0}]}))
+            .coverage(Coverage::complete(2))
+            .finish();
+        let b = Evidence::new("list_strings", json!({"a": [1, {"x": 0, "y": 1}], "b": 2}))
+            .coverage(Coverage::complete(2))
+            .finish();
         assert_eq!(a.evidence_id, b.evidence_id);
         assert!(a.evidence_id.starts_with("ev_") && a.evidence_id.len() == 27);
         assert!(a.verify());
         let mut c = a.clone();
         c.normalized_result = json!({"b": 3});
         assert!(!c.verify());
-        let d = Evidence::new("list_strings", json!({"b": 2})).coverage(Coverage::page(0, 1, 2)).finish();
+        let d = Evidence::new("list_strings", json!({"b": 2}))
+            .coverage(Coverage::page(0, 1, 2))
+            .finish();
         assert_ne!(a.evidence_id, d.evidence_id);
         assert_eq!(d.coverage.next_offset, Some(1));
         assert_eq!(d.coverage.status, Status::Partial);

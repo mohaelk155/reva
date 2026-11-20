@@ -41,8 +41,14 @@ impl Format {
 /// Frases de la exportación en inglés (`--lang en`).
 const EXPORT_EN: &[(&str, &str)] = &[
     ("exportación de análisis", "analysis export"),
-    ("AVISO: exportación truncada por el límite de funciones", "WARNING: export truncated by the function limit"),
-    ("Exportación truncada por el límite de funciones", "Export truncated by the function limit"),
+    (
+        "AVISO: exportación truncada por el límite de funciones",
+        "WARNING: export truncated by the function limit",
+    ),
+    (
+        "Exportación truncada por el límite de funciones",
+        "Export truncated by the function limit",
+    ),
     ("Strings referenciadas", "Referenced strings"),
     ("Clases referenciadas", "Referenced classes"),
     ("implementador único", "unique implementor"),

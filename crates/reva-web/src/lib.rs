@@ -63,18 +63,66 @@ fn rx() -> Option<&'static Rx> {
 }
 
 const NODE_BUILTINS: &[&str] = &[
-    "assert", "async_hooks", "buffer", "child_process", "cluster", "console", "constants", "crypto", "dgram", "diagnostics_channel", "dns", "domain", "events", "fs", "fs/promises", "http", "http2", "https",
-    "inspector", "module", "net", "os", "path", "perf_hooks", "process", "punycode", "querystring", "readline", "repl", "stream", "string_decoder", "sys", "timers", "tls", "trace_events", "tty", "url", "util",
-    "v8", "vm", "wasi", "worker_threads", "zlib",
+    "assert",
+    "async_hooks",
+    "buffer",
+    "child_process",
+    "cluster",
+    "console",
+    "constants",
+    "crypto",
+    "dgram",
+    "diagnostics_channel",
+    "dns",
+    "domain",
+    "events",
+    "fs",
+    "fs/promises",
+    "http",
+    "http2",
+    "https",
+    "inspector",
+    "module",
+    "net",
+    "os",
+    "path",
+    "perf_hooks",
+    "process",
+    "punycode",
+    "querystring",
+    "readline",
+    "repl",
+    "stream",
+    "string_decoder",
+    "sys",
+    "timers",
+    "tls",
+    "trace_events",
+    "tty",
+    "url",
+    "util",
+    "v8",
+    "vm",
+    "wasi",
+    "worker_threads",
+    "zlib",
 ];
 
 fn line_of(text: &str, off: usize) -> usize {
-    text.as_bytes().get(..off).map_or(0, |b| b.iter().filter(|&&c| c == b'\n').count()) + 1
+    text.as_bytes()
+        .get(..off)
+        .map_or(0, |b| b.iter().filter(|&&c| c == b'\n').count())
+        + 1
 }
 
 fn is_js(p: &str) -> bool {
     let l = p.to_ascii_lowercase();
-    [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte"].iter().any(|e| l.ends_with(e)) && !l.ends_with(".d.ts")
+    [
+        ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte",
+    ]
+    .iter()
+    .any(|e| l.ends_with(e))
+        && !l.ends_with(".d.ts")
 }
 
 /// Fuses de Electron a partir del ejecutable.
@@ -84,7 +132,16 @@ pub fn electron_fuses(b: &[u8]) -> Option<Value> {
     let ver = *b.get(p + SENTINEL.len())?;
     let n = usize::from(*b.get(p + SENTINEL.len() + 1)?);
     let states = b.get(p + SENTINEL.len() + 2..p + SENTINEL.len() + 2 + n)?;
-    let names = ["RunAsNode", "EnableCookieEncryption", "EnableNodeOptionsEnvironmentVariable", "EnableNodeCliInspectArguments", "EnableEmbeddedAsarIntegrityValidation", "OnlyLoadAppFromAsar", "LoadBrowserProcessSpecificV8Snapshot", "GrantFileProtocolExtraPrivileges"];
+    let names = [
+        "RunAsNode",
+        "EnableCookieEncryption",
+        "EnableNodeOptionsEnvironmentVariable",
+        "EnableNodeCliInspectArguments",
+        "EnableEmbeddedAsarIntegrityValidation",
+        "OnlyLoadAppFromAsar",
+        "LoadBrowserProcessSpecificV8Snapshot",
+        "GrantFileProtocolExtraPrivileges",
+    ];
     let mut m = serde_json::Map::new();
     for (k, s) in states.iter().enumerate() {
         let v = match s {
@@ -93,10 +150,20 @@ pub fn electron_fuses(b: &[u8]) -> Option<Value> {
             b'r' => json!("removed"),
             _ => json!("unknown"),
         };
-        m.insert(names.get(k).map_or_else(|| format!("fuse_{k}"), |n| (*n).to_string()), v);
+        m.insert(
+            names
+                .get(k)
+                .map_or_else(|| format!("fuse_{k}"), |n| (*n).to_string()),
+            v,
+        );
     }
     let electron = reva_artifacts::util::find(b, b"Electron/").and_then(|q| {
-        let v: String = b.get(q + 9..q + 30)?.iter().take_while(|c| c.is_ascii_digit() || **c == b'.').map(|&c| c as char).collect();
+        let v: String = b
+            .get(q + 9..q + 30)?
+            .iter()
+            .take_while(|c| c.is_ascii_digit() || **c == b'.')
+            .map(|&c| c as char)
+            .collect();
         (!v.is_empty()).then_some(v)
     });
     Some(json!({ "offset": p, "wire_version": ver, "fuses": m, "electron_version": electron }))
@@ -104,9 +171,23 @@ pub fn electron_fuses(b: &[u8]) -> Option<Value> {
 
 fn native_exports(b: &[u8]) -> Vec<String> {
     match goblin::Object::parse(b) {
-        Ok(goblin::Object::Elf(e)) => e.dynsyms.iter().filter(|s| s.st_value != 0 && s.st_bind() == goblin::elf::sym::STB_GLOBAL).filter_map(|s| e.dynstrtab.get_at(s.st_name).map(str::to_string)).take(500).collect(),
-        Ok(goblin::Object::PE(p)) => p.exports.iter().filter_map(|x| x.name.map(str::to_string)).take(500).collect(),
-        Ok(goblin::Object::Mach(goblin::mach::Mach::Binary(m))) => m.exports().map(|x| x.into_iter().map(|e| e.name).take(500).collect()).unwrap_or_default(),
+        Ok(goblin::Object::Elf(e)) => e
+            .dynsyms
+            .iter()
+            .filter(|s| s.st_value != 0 && s.st_bind() == goblin::elf::sym::STB_GLOBAL)
+            .filter_map(|s| e.dynstrtab.get_at(s.st_name).map(str::to_string))
+            .take(500)
+            .collect(),
+        Ok(goblin::Object::PE(p)) => p
+            .exports
+            .iter()
+            .filter_map(|x| x.name.map(str::to_string))
+            .take(500)
+            .collect(),
+        Ok(goblin::Object::Mach(goblin::mach::Mach::Binary(m))) => m
+            .exports()
+            .map(|x| x.into_iter().map(|e| e.name).take(500).collect())
+            .unwrap_or_default(),
         _ => vec![],
     }
 }
@@ -137,7 +218,16 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
         let p = f.path.as_str();
         if p.ends_with("package.json") && !p.contains("node_modules/") || p == "package.json" {
             if let Ok(v) = serde_json::from_slice::<Value>(&f.bytes) {
-                let deps = |k: &str| v.get(k).and_then(Value::as_object).map(|o| o.iter().map(|(n, ver)| json!({ "name": n, "version": ver })).collect::<Vec<_>>()).unwrap_or_default();
+                let deps = |k: &str| {
+                    v.get(k)
+                        .and_then(Value::as_object)
+                        .map(|o| {
+                            o.iter()
+                                .map(|(n, ver)| json!({ "name": n, "version": ver }))
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default()
+                };
                 packages.push(json!({
                     "path": p, "name": v["name"], "version": v["version"], "main": v["main"], "type": v["type"],
                     "electron": v["devDependencies"]["electron"].as_str().or(v["dependencies"]["electron"].as_str()),
@@ -148,7 +238,9 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
         }
         if p.ends_with(".node") && reva_artifacts::is_native(&f.bytes) {
             let ex = native_exports(&f.bytes);
-            let napi = ex.iter().any(|e| e.contains("napi_register_module") || e.starts_with("node_register_module"));
+            let napi = ex.iter().any(|e| {
+                e.contains("napi_register_module") || e.starts_with("node_register_module")
+            });
             natives.push(json!({ "path": p, "origin": f.origin, "size": f.bytes.len(), "napi": napi, "exports": ex }));
             continue;
         }
@@ -156,7 +248,9 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
             if let Ok(v) = serde_json::from_slice::<Value>(&f.bytes) {
                 if v.get("mappings").is_some() {
                     let srcs: Vec<Value> = v["sources"].as_array().cloned().unwrap_or_default();
-                    let with_content = v["sourcesContent"].as_array().map_or(0, |a| a.iter().filter(|x| x.is_string()).count());
+                    let with_content = v["sourcesContent"]
+                        .as_array()
+                        .map_or(0, |a| a.iter().filter(|x| x.is_string()).count());
                     maps.push(json!({ "path": p, "file": v["file"], "sources": srcs, "sources_with_content": with_content }));
                 }
             }
@@ -175,14 +269,21 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
         js_count += 1;
         js_bytes += f.bytes.len();
         let text = String::from_utf8_lossy(&f.bytes);
-        let loc = |off: usize, fact: String| Location::file(p.to_string()).fact(format!("{fact} (línea {})", line_of(&text, off)));
+        let loc = |off: usize, fact: String| {
+            Location::file(p.to_string()).fact(format!("{fact} (línea {})", line_of(&text, off)))
+        };
         let mut add_imp = |m: &str| {
             let e = imports.entry(m.to_string()).or_default();
             if !e.iter().any(|x| x == p) && e.len() < 50 {
                 e.push(p.to_string());
             }
         };
-        for c in rx.require.captures_iter(&text).chain(rx.import.captures_iter(&text)).chain(rx.dyn_import.captures_iter(&text)) {
+        for c in rx
+            .require
+            .captures_iter(&text)
+            .chain(rx.import.captures_iter(&text))
+            .chain(rx.dyn_import.captures_iter(&text))
+        {
             if let Some(m) = c.get(1) {
                 add_imp(m.as_str());
             }
@@ -217,22 +318,40 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
         for c in rx.ipc_main.captures_iter(&text) {
             if let (Some(o), Some(k), Some(ch)) = (c.get(0), c.get(1), c.get(2)) {
                 ipc_main.push(json!({ "channel": ch.as_str(), "kind": k.as_str(), "file": p, "line": line_of(&text, o.start()) }));
-                rep.locations.push(loc(o.start(), format!("ipcMain.{} '{}'", k.as_str(), ch.as_str())));
+                rep.locations.push(loc(
+                    o.start(),
+                    format!("ipcMain.{} '{}'", k.as_str(), ch.as_str()),
+                ));
             }
         }
-        for c in rx.ipc_renderer.captures_iter(&text).chain(rx.wc_send.captures_iter(&text)) {
-            let (Some(o), Some(ch)) = (c.get(0), c.get(c.len() - 1)) else { continue };
-            let kind = if c.len() == 3 { c.get(1).map_or("send", |x| x.as_str()) } else { "webContents.send" };
+        for c in rx
+            .ipc_renderer
+            .captures_iter(&text)
+            .chain(rx.wc_send.captures_iter(&text))
+        {
+            let (Some(o), Some(ch)) = (c.get(0), c.get(c.len() - 1)) else {
+                continue;
+            };
+            let kind = if c.len() == 3 {
+                c.get(1).map_or("send", |x| x.as_str())
+            } else {
+                "webContents.send"
+            };
             ipc_renderer.push(json!({ "channel": ch.as_str(), "kind": kind, "file": p, "line": line_of(&text, o.start()) }));
         }
         for c in rx.bridge.captures_iter(&text) {
             if let (Some(o), Some(n)) = (c.get(0), c.get(1)) {
-                bridges.push(json!({ "api_key": n.as_str(), "file": p, "line": line_of(&text, o.start()) }));
+                bridges.push(
+                    json!({ "api_key": n.as_str(), "file": p, "line": line_of(&text, o.start()) }),
+                );
             }
         }
         for m in rx.insecure.find_iter(&text) {
             insecure.push(json!({ "setting": m.as_str().split_whitespace().collect::<String>(), "file": p, "line": line_of(&text, m.start()) }));
-            rep.locations.push(loc(m.start(), format!("webPreferences inseguro: {}", m.as_str())));
+            rep.locations.push(loc(
+                m.start(),
+                format!("webPreferences inseguro: {}", m.as_str()),
+            ));
         }
         for m in rx.risky.find_iter(&text) {
             if risky.len() < 500 {
@@ -246,8 +365,16 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
                     "inline".to_string()
                 } else {
                     let dir = p.rsplit_once('/').map_or("", |(d, _)| d);
-                    let cand = if dir.is_empty() { target.clone() } else { format!("{dir}/{target}") };
-                    if names.contains(&cand.as_str()) { cand } else { "missing".into() }
+                    let cand = if dir.is_empty() {
+                        target.clone()
+                    } else {
+                        format!("{dir}/{target}")
+                    };
+                    if names.contains(&cand.as_str()) {
+                        cand
+                    } else {
+                        "missing".into()
+                    }
                 };
                 maps.push(json!({ "referenced_by": p, "url": if target.starts_with("data:") { "data:…".to_string() } else { target }, "resolved": resolved }));
             }
@@ -260,7 +387,11 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
             let rest = &f.path[i + 13..];
             let mut it = rest.split('/');
             let a = it.next()?;
-            Some(if a.starts_with('@') { format!("{a}/{}", it.next().unwrap_or("")) } else { a.to_string() })
+            Some(if a.starts_with('@') {
+                format!("{a}/{}", it.next().unwrap_or(""))
+            } else {
+                a.to_string()
+            })
         })
         .collect();
     let mut builtin = Vec::new();
@@ -277,23 +408,49 @@ pub fn analyze_files(files: &[VFile], exe: Option<&[u8]>) -> Report {
         }
     }
     // Emparejar canales IPC renderer ↔ main
-    let main_ch: std::collections::BTreeSet<&str> = ipc_main.iter().filter_map(|x| x["channel"].as_str()).collect();
-    let rend_ch: std::collections::BTreeSet<&str> = ipc_renderer.iter().filter_map(|x| x["channel"].as_str()).collect();
-    let unhandled: Vec<&str> = rend_ch.iter().filter(|c| !main_ch.contains(**c)).copied().collect();
+    let main_ch: std::collections::BTreeSet<&str> = ipc_main
+        .iter()
+        .filter_map(|x| x["channel"].as_str())
+        .collect();
+    let rend_ch: std::collections::BTreeSet<&str> = ipc_renderer
+        .iter()
+        .filter_map(|x| x["channel"].as_str())
+        .collect();
+    let unhandled: Vec<&str> = rend_ch
+        .iter()
+        .filter(|c| !main_ch.contains(**c))
+        .copied()
+        .collect();
     let fuses = exe.and_then(electron_fuses);
     if let Some(f) = &fuses {
         if f["fuses"]["RunAsNode"] == "enabled" {
-            rep = rep.limit("electron_fuse", "fuse RunAsNode activo: ELECTRON_RUN_AS_NODE permite ejecutar el binario como Node");
+            rep = rep.limit(
+                "electron_fuse",
+                "fuse RunAsNode activo: ELECTRON_RUN_AS_NODE permite ejecutar el binario como Node",
+            );
         }
         if f["fuses"]["EnableEmbeddedAsarIntegrityValidation"] != "enabled" {
-            rep = rep.limit("electron_fuse", "sin validación de integridad del ASAR: app.asar se puede modificar");
+            rep = rep.limit(
+                "electron_fuse",
+                "sin validación de integridad del ASAR: app.asar se puede modificar",
+            );
         }
     }
     if skipped_big > 0 {
-        rep = rep.limit("too_large", format!("{skipped_big} ficheros JS de más de 16 MiB no se analizaron"));
+        rep = rep.limit(
+            "too_large",
+            format!("{skipped_big} ficheros JS de más de 16 MiB no se analizaron"),
+        );
     }
     rep = rep.limit("lexical_analysis", "análisis léxico (expresiones regulares), no AST: código generado dinámicamente u ofuscado puede escapar");
-    let electron = packages.iter().find_map(|p| p["electron"].as_str().map(str::to_string)).or_else(|| fuses.as_ref().and_then(|f| f["electron_version"].as_str().map(str::to_string)));
+    let electron = packages
+        .iter()
+        .find_map(|p| p["electron"].as_str().map(str::to_string))
+        .or_else(|| {
+            fuses
+                .as_ref()
+                .and_then(|f| f["electron_version"].as_str().map(str::to_string))
+        });
     rep.summary = format!(
         "{} ficheros JS, {} imports externos, {} rutas, {} endpoints, IPC {}↔{}, {} ajustes inseguros, {} add-ons nativos{}",
         js_count,
@@ -327,7 +484,11 @@ pub fn collect(path: &Path) -> Result<(Vec<VFile>, Option<Vec<u8>>), String> {
             let rd = std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))?;
             for e in rd.flatten() {
                 let p = e.path();
-                let rel = p.strip_prefix(path).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+                let rel = p
+                    .strip_prefix(path)
+                    .unwrap_or(&p)
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 if p.is_dir() {
                     if !rel.ends_with(".git") {
                         stack.push(p);
@@ -336,8 +497,15 @@ pub fn collect(path: &Path) -> Result<(Vec<VFile>, Option<Vec<u8>>), String> {
                 }
                 let len = e.metadata().map(|m| m.len()).unwrap_or(0);
                 let lower = rel.to_ascii_lowercase();
-                let interesting = lower.ends_with(".asar") || lower.ends_with(".node") || lower.ends_with(".json") || lower.ends_with(".map") || is_js(&lower) || lower.ends_with(".html");
-                let is_exe = !lower.contains('/') && (lower.ends_with(".exe") || !lower.contains('.')) && len > 1 << 20;
+                let interesting = lower.ends_with(".asar")
+                    || lower.ends_with(".node")
+                    || lower.ends_with(".json")
+                    || lower.ends_with(".map")
+                    || is_js(&lower)
+                    || lower.ends_with(".html");
+                let is_exe = !lower.contains('/')
+                    && (lower.ends_with(".exe") || !lower.contains('.'))
+                    && len > 1 << 20;
                 if is_exe && exe.is_none() {
                     if let Ok(b) = std::fs::read(&p) {
                         if electron_fuses(&b).is_some() {
@@ -357,7 +525,11 @@ pub fn collect(path: &Path) -> Result<(Vec<VFile>, Option<Vec<u8>>), String> {
                 if asar::is_asar(&b) {
                     add_asar(&b, &rel, &mut files);
                 } else {
-                    files.push(VFile { path: rel, bytes: b, origin: "dir".into() });
+                    files.push(VFile {
+                        path: rel,
+                        bytes: b,
+                        origin: "dir".into(),
+                    });
                 }
             }
         }
@@ -365,11 +537,18 @@ pub fn collect(path: &Path) -> Result<(Vec<VFile>, Option<Vec<u8>>), String> {
         files.sort_by(|a, b| a.path.cmp(&b.path));
     } else {
         let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         if asar::is_asar(&b) {
             add_asar(&b, &name, &mut files);
         } else {
-            files.push(VFile { path: name, bytes: b, origin: "file".into() });
+            files.push(VFile {
+                path: name,
+                bytes: b,
+                origin: "file".into(),
+            });
         }
     }
     Ok((files, exe))
@@ -379,7 +558,11 @@ fn add_asar(b: &[u8], rel: &str, files: &mut Vec<VFile>) {
     let Ok(a) = asar::parse(b) else { return };
     for e in &a.entries {
         if let Some(d) = a.read(b, e) {
-            files.push(VFile { path: format!("{rel}/{}", e.path), bytes: d.to_vec(), origin: "asar".into() });
+            files.push(VFile {
+                path: format!("{rel}/{}", e.path),
+                bytes: d.to_vec(),
+                origin: "asar".into(),
+            });
         }
     }
 }
@@ -398,22 +581,49 @@ pub fn inspect_asar(i: &Input) -> Result<Report, String> {
     let unpacked = a.entries.iter().filter(|e| e.unpacked).count();
     let with_int = a.entries.iter().filter(|e| e.integrity.is_some()).count();
     let total: u64 = a.entries.iter().map(|e| e.size).sum();
-    let files: Vec<VFile> = a.entries.iter().filter_map(|e| a.read(&i.bytes, e).map(|d| VFile { path: e.path.clone(), bytes: d.to_vec(), origin: "asar".into() })).collect();
+    let files: Vec<VFile> = a
+        .entries
+        .iter()
+        .filter_map(|e| {
+            a.read(&i.bytes, e).map(|d| VFile {
+                path: e.path.clone(),
+                bytes: d.to_vec(),
+                origin: "asar".into(),
+            })
+        })
+        .collect();
     let mut rep = analyze_files(&files, None);
     rep.kind = "asar".into();
-    rep.summary = format!("ASAR: {} ficheros ({} unpacked, {} con integridad), {} bytes — {}", a.entries.len(), unpacked, with_int, total, rep.summary);
+    rep.summary = format!(
+        "ASAR: {} ficheros ({} unpacked, {} con integridad), {} bytes — {}",
+        a.entries.len(),
+        unpacked,
+        with_int,
+        total,
+        rep.summary
+    );
     rep.data["asar"] = json!({
         "header_sha256": reva_artifacts::util::sha256(&a.header_hash_input), "entries": a.entries.len(), "unpacked": unpacked,
         "with_integrity": with_int, "data_start": a.data_start, "index": a.entries.iter().take(5000).collect::<Vec<_>>(),
     });
     if unpacked > 0 {
-        rep = rep.limit("asar_unpacked", "hay ficheros en app.asar.unpacked: analiza el directorio de la app para incluirlos");
+        rep = rep.limit(
+            "asar_unpacked",
+            "hay ficheros en app.asar.unpacked: analiza el directorio de la app para incluirlos",
+        );
     }
     Ok(rep)
 }
 
 pub fn inspect_js(i: &Input) -> Result<Report, String> {
-    Ok(analyze_files(&[VFile { path: i.name.clone(), bytes: i.bytes.clone(), origin: "file".into() }], None))
+    Ok(analyze_files(
+        &[VFile {
+            path: i.name.clone(),
+            bytes: i.bytes.clone(),
+            origin: "file".into(),
+        }],
+        None,
+    ))
 }
 
 pub fn sniff_js(i: &Input) -> bool {
@@ -426,12 +636,31 @@ pub fn sniff_asar(i: &Input) -> bool {
 
 pub fn kinds() -> Vec<Kind> {
     vec![
-        Kind { id: "asar", title: "Electron ASAR archive", inspect: inspect_asar, sniff: sniff_asar },
-        Kind { id: "javascript", title: "JavaScript source/bundle", inspect: inspect_js, sniff: sniff_js },
+        Kind {
+            id: "asar",
+            title: "Electron ASAR archive",
+            inspect: inspect_asar,
+            sniff: sniff_asar,
+        },
+        Kind {
+            id: "javascript",
+            title: "JavaScript source/bundle",
+            inspect: inspect_js,
+            sniff: sniff_js,
+        },
     ]
 }
 
 /// Ruta del ejecutable de Electron dentro de una carpeta de app.
 pub fn find_electron_exe(dir: &Path) -> Option<PathBuf> {
-    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| p.is_file() && std::fs::read(p).ok().is_some_and(|b| electron_fuses(&b).is_some()))
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.is_file()
+                && std::fs::read(p)
+                    .ok()
+                    .is_some_and(|b| electron_fuses(&b).is_some())
+        })
 }

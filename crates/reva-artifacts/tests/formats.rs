@@ -1,13 +1,20 @@
 //! Un test por formato contra fixtures/artifacts (generados por
 //! fixtures/src/gen_artifacts.py).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use reva_artifacts::{detect, inspect, Input, Report};
 use serde_json::Value;
 use std::path::PathBuf;
 
 fn fx(name: &str) -> Input {
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts").join(name);
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/artifacts")
+        .join(name);
     Input::from_path(&p).unwrap()
 }
 
@@ -51,11 +58,19 @@ fn detection() {
 #[test]
 fn apk_signatures() {
     let (_, d) = run("demo.apk", "apk_signature");
-    let s: Vec<&str> = d["schemes"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    let s: Vec<&str> = d["schemes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
     assert_eq!(s, ["v1", "v2", "v3"]);
     assert_eq!(d["v1_declares_v2"], true);
     assert_eq!(d["v3"][0]["min_sdk"], 28);
-    assert!(d["signer_certificate"]["subject"].as_str().unwrap().contains("Reva Test Signer"));
+    assert!(d["signer_certificate"]["subject"]
+        .as_str()
+        .unwrap()
+        .contains("Reva Test Signer"));
 }
 
 #[test]
@@ -68,16 +83,34 @@ fn android_manifest_and_resources() {
     assert_eq!(m["targetSdk"], "34");
     assert_eq!(m["application"]["debuggable"], "true");
     assert_eq!(m["permissions"].as_array().unwrap().len(), 2);
-    let deep = m["components"].as_array().unwrap().iter().find(|c| c["name"] == "com.reva.demo.DeepLink").unwrap();
+    let deep = m["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "com.reva.demo.DeepLink")
+        .unwrap();
     assert_eq!(deep["exported"]["kind"], "inferred");
     assert_eq!(deep["exported"]["value"], true);
-    let svc = m["components"].as_array().unwrap().iter().find(|c| c["type"] == "service").unwrap();
+    let svc = m["components"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["type"] == "service")
+        .unwrap();
     assert_eq!(svc["exported"]["value"], false);
-    assert!(d["manifest_xml"].as_str().unwrap().contains("android:name=\"com.reva.demo.MainActivity\""));
+    assert!(d["manifest_xml"]
+        .as_str()
+        .unwrap()
+        .contains("android:name=\"com.reva.demo.MainActivity\""));
     let r = &d["resources"];
     assert_eq!(r["packages"][0]["name"], "com.reva.demo");
     assert_eq!(r["locales"][0], "es");
-    let app_name = r["default_strings"].as_array().unwrap().iter().find(|s| s["name"] == "app_name").unwrap();
+    let app_name = r["default_strings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "app_name")
+        .unwrap();
     assert_eq!(app_name["value"], "Reva Demo");
     // AXML suelto
     let (_, d2) = run("AndroidManifest.bin.xml", "android_resources");
@@ -90,7 +123,11 @@ fn flutter() {
     assert_eq!(d["snapshot_hash"], "a1b2c3d4e5f60718293a4b5c6d7e8f90");
     assert_eq!(d["build_mode"], "release");
     assert_eq!(d["snapshot_matches_engine"], true);
-    assert!(d["dart_packages"].as_array().unwrap().iter().any(|p| p == "revademo"));
+    assert!(d["dart_packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p == "revademo"));
     assert!(d["dart_version"].as_str().unwrap().starts_with("3.5.3"));
 }
 
@@ -99,10 +136,16 @@ fn nuget() {
     let (r, d) = run("Reva.Fixture.2.3.1.nupkg", "nuget");
     assert_eq!(d["metadata"]["id"], "Reva.Fixture");
     assert_eq!(d["metadata"]["version"], "2.3.1");
-    assert_eq!(d["metadata"]["dependency_groups"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        d["metadata"]["dependency_groups"].as_array().unwrap().len(),
+        2
+    );
     assert_eq!(d["metadata"]["repository"]["commit"], "abc123");
     assert_eq!(d["install_scripts"].as_array().unwrap().len(), 1);
-    assert!(d["signature"]["certificates"][0]["subject"].as_str().unwrap().contains("Reva"));
+    assert!(d["signature"]["certificates"][0]["subject"]
+        .as_str()
+        .unwrap()
+        .contains("Reva"));
     assert!(r.summary.contains("firmado"));
 }
 
@@ -124,8 +167,20 @@ fn gguf_and_safetensors() {
 fn il2cpp() {
     let (_, d) = run("global-metadata.dat", "il2cpp_metadata");
     assert_eq!(d["version"], 29);
-    let names: Vec<&str> = d["images"].as_array().unwrap().iter().filter_map(|i| i["name"].as_str()).collect();
-    assert_eq!(names, ["mscorlib.dll", "Assembly-CSharp.dll", "UnityEngine.CoreModule.dll"]);
+    let names: Vec<&str> = d["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["name"].as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "mscorlib.dll",
+            "Assembly-CSharp.dll",
+            "UnityEngine.CoreModule.dll"
+        ]
+    );
     assert_eq!(d["type_definitions_total"], 2342);
     assert_eq!(d["string_literals_sample"][2], "https://api.example.com");
 }
@@ -151,11 +206,19 @@ fn godot() {
 #[test]
 fn lnk() {
     let (_, d) = run("shortcut.lnk", "lnk");
-    assert_eq!(d["link_info"]["local_base_path"], "C:\\Windows\\System32\\cmd.exe");
+    assert_eq!(
+        d["link_info"]["local_base_path"],
+        "C:\\Windows\\System32\\cmd.exe"
+    );
     assert_eq!(d["arguments"], "/c powershell -enc SQBFAFgA");
     assert_eq!(d["working_dir"], "C:\\Users\\victima");
     assert_eq!(d["link_info"]["volume"]["serial"], "CAFEBABE");
-    let t = d["extra_data"].as_array().unwrap().iter().find(|b| b["block"] == "TrackerDataBlock").unwrap();
+    let t = d["extra_data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["block"] == "TrackerDataBlock")
+        .unwrap();
     assert_eq!(t["machine_id"], "desktop-reva01");
     assert_eq!(t["mac_address"], "00:0c:29:ab:cd:ef");
 }
@@ -169,7 +232,10 @@ fn ips() {
     let f0 = &d["threads"][0]["frames"][0];
     assert_eq!(f0["symbol"], "ViewModel.load()");
     assert_eq!(f0["address"], format!("{:#x}", 4365680640u64 + 72492));
-    assert_eq!(r.locations[0].address.as_deref(), Some(format!("{:#x}", 4365680640u64 + 72492).as_str()));
+    assert_eq!(
+        r.locations[0].address.as_deref(),
+        Some(format!("{:#x}", 4365680640u64 + 72492).as_str())
+    );
 }
 
 #[test]
@@ -187,15 +253,27 @@ fn beam() {
 fn wasm() {
     let (_, d) = run("sample.wasm", "wasm");
     assert_eq!(d["valid_structure"], true);
-    assert_eq!(d["imports"][0]["wat"], "(import \"env\" \"log_i32\" (func (;0;) (type 0) (param i32)))");
-    let ex: Vec<&str> = d["exports"].as_array().unwrap().iter().filter_map(|e| e["wat"].as_str()).collect();
+    assert_eq!(
+        d["imports"][0]["wat"],
+        "(import \"env\" \"log_i32\" (func (;0;) (type 0) (param i32)))"
+    );
+    let ex: Vec<&str> = d["exports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["wat"].as_str())
+        .collect();
     assert!(ex.contains(&"(export \"add\" (func 1))"));
     assert!(ex.contains(&"(export \"memory\" (memory 0))"));
     let wat = d["wat"].as_str().unwrap();
     assert!(wat.contains("(func $add (;1;) (type 1) (param i32 i32) (result i32)"));
     assert!(wat.contains("call $log_i32"));
     assert!(wat.contains("i32.load offset=1024\n"));
-    assert!(d["functions"].as_array().unwrap().iter().all(|f| f["decoded_completely"] == true));
+    assert!(d["functions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["decoded_completely"] == true));
     // Corrupto: tamaño de sección mayor que el fichero → error de validación, sin pánico.
     let mut b = fx("sample.wasm").bytes;
     b.truncate(b.len() - 10);
@@ -223,12 +301,30 @@ fn evm() {
 fn sqlite() {
     let (_, d) = run("app.sqlite", "sqlite");
     assert_eq!(d["header"]["user_version"], 7);
-    let t: Vec<(&str, i64)> = d["tables"].as_array().unwrap().iter().map(|t| (t["name"].as_str().unwrap(), t["rows"].as_i64().unwrap_or(-1))).collect();
+    let t: Vec<(&str, i64)> = d["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            (
+                t["name"].as_str().unwrap(),
+                t["rows"].as_i64().unwrap_or(-1),
+            )
+        })
+        .collect();
     assert!(t.contains(&("users", 3)));
     assert!(t.contains(&("events", 5)));
-    assert!(d["schema"].as_array().unwrap().iter().any(|o| o["type"] == "view" && o["name"] == "recent"));
+    assert!(d["schema"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|o| o["type"] == "view" && o["name"] == "recent"));
     // también desde memoria (sin ruta)
-    let r = inspect(&Input::from_bytes("x.db", fx("app.sqlite").bytes), Some("sqlite")).unwrap();
+    let r = inspect(
+        &Input::from_bytes("x.db", fx("app.sqlite").bytes),
+        Some("sqlite"),
+    )
+    .unwrap();
     assert_eq!(r.data["tables"].as_array().unwrap().len(), 3);
 }
 
@@ -246,20 +342,45 @@ fn deno() {
     let (_, d) = run("deno_app.elf", "deno");
     assert_eq!(d["entrypoint"], "file:///home/dev/app/main.ts");
     assert_eq!(d["layout"], "trailer");
-    assert_eq!(d["metadata"]["permissions"]["allow_net"][0], "api.example.com");
+    assert_eq!(
+        d["metadata"]["permissions"]["allow_net"][0],
+        "api.example.com"
+    );
     assert_eq!(d["deno_version"], "1.46.3");
-    assert!(d["modules"].as_array().unwrap().iter().any(|m| m == "https://jsr.io/@std/path/1.0.0/mod.ts"));
+    assert!(d["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|m| m == "https://jsr.io/@std/path/1.0.0/mod.ts"));
 }
 
 #[test]
 fn gpu() {
     let (_, d) = run("gpu_kernels.o", "gpu");
-    let sms: Vec<&str> = d["sm_architectures"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    let sms: Vec<&str> = d["sm_architectures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
     assert_eq!(sms, ["sm_75", "sm_86", "sm_90"]);
-    let gfx: Vec<&str> = d["amdgpu_targets"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    let gfx: Vec<&str> = d["amdgpu_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
     assert_eq!(gfx, ["gfx1100", "gfx90a"]);
-    assert!(d["kernel_symbols"].as_array().unwrap().iter().any(|k| k == "_Z6vecAddPfS_S_i"));
-    assert!(d["runtime_apis"].as_array().unwrap().iter().any(|k| k == "CUDA runtime"));
+    assert!(d["kernel_symbols"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|k| k == "_Z6vecAddPfS_S_i"));
+    assert!(d["runtime_apis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|k| k == "CUDA runtime"));
 }
 
 #[test]
@@ -291,7 +412,13 @@ fn rust_binary() {
     assert_eq!(d["cargo_auditable"], true);
     assert_eq!(d["root_package"], "revafixture");
     assert_eq!(d["packages"][1]["name"], "serde");
-    assert_eq!(d["rustc_commits"].as_array().unwrap()[0].as_str().unwrap().len(), 40);
+    assert_eq!(
+        d["rustc_commits"].as_array().unwrap()[0]
+            .as_str()
+            .unwrap()
+            .len(),
+        40
+    );
 }
 
 #[test]
@@ -299,13 +426,21 @@ fn pe_certificates_and_imports() {
     let (_, d) = run("win_signed.exe", "pe_certificates");
     assert_eq!(d["signed"], true);
     assert_eq!(d["entries"][0]["type"], "PKCS_SIGNED_DATA");
-    assert_eq!(d["entries"][0]["signed_data"]["certificates"][0]["serial"], "1234");
+    assert_eq!(
+        d["entries"][0]["signed_data"]["certificates"][0]["serial"],
+        "1234"
+    );
     let (_, s) = run("win_imports.exe", "pe_certificates");
     assert_eq!(s["signed"], false);
     let (_, i) = run("win_imports.exe", "pe_imports");
     let h = i["imphash"].as_str().unwrap();
     assert_eq!(h.len(), 32);
-    let dlls: Vec<String> = i["dlls"].as_array().unwrap().iter().map(|x| x["dll"].as_str().unwrap().to_ascii_lowercase()).collect();
+    let dlls: Vec<String> = i["dlls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["dll"].as_str().unwrap().to_ascii_lowercase())
+        .collect();
     assert!(dlls.contains(&"ws2_32.dll".to_string()));
     assert!(dlls.contains(&"user32.dll".to_string()));
     // imphash estable (mismo binario → mismo hash)
@@ -330,10 +465,27 @@ fn elf_deps_notes_hardening() {
     let (_, d) = run("hello_hardened.elf", "elf_dependencies");
     assert_eq!(d["needed"][0], "libc.so.6");
     assert_eq!(d["runpath"][0], "$ORIGIN/lib");
-    assert!(d["imports"].as_array().unwrap().iter().any(|i| i["name"] == "__printf_chk" && i["version"] == "GLIBC_2.3.4"));
+    assert!(d["imports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["name"] == "__printf_chk" && i["version"] == "GLIBC_2.3.4"));
     let (_, n) = run("hello_hardened.elf", "elf_notes");
-    assert_eq!(n["notes"][0]["decoded"]["build_id"].as_str().unwrap().len(), 40);
-    let st = |d: &Value, name: &str| d["protections"].as_array().unwrap().iter().find(|p| p["name"] == name).unwrap()["status"].as_str().unwrap().to_string();
+    assert_eq!(
+        n["notes"][0]["decoded"]["build_id"].as_str().unwrap().len(),
+        40
+    );
+    let st = |d: &Value, name: &str| {
+        d["protections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["name"] == name)
+            .unwrap()["status"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
     let (_, h) = run("hello_hardened.elf", "binary_hardening");
     assert_eq!(st(&h, "PIE"), "enabled");
     assert_eq!(st(&h, "RELRO"), "full");

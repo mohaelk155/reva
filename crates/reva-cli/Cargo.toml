@@ -21,6 +21,16 @@ reva-diff.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+reva-mcp.workspace = true
+reva-inspect.workspace = true
+reva-insight.workspace = true
+reva-artifacts.workspace = true
+reva-android.workspace = true
+reva-dotnet.workspace = true
+reva-web.workspace = true
+reva-firmware.workspace = true
+reva-capture.workspace = true
+reva-db.workspace = true
 
 [lints]
 workspace = true

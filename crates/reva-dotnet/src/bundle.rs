@@ -6,7 +6,8 @@ use reva_core::evidence::{Coverage, Location};
 use serde_json::{json, Value};
 
 pub const SIGNATURE: [u8; 32] = [
-    0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38, 0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32, 0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18, 0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae,
+    0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38, 0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32,
+    0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18, 0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae,
 ];
 
 fn header_offset(b: &[u8]) -> Option<usize> {
@@ -38,7 +39,8 @@ fn str7(r: &mut Rd<'_>) -> Option<String> {
 
 pub fn inspect(i: &Input) -> Result<Report, String> {
     let b = &i.bytes;
-    let off = header_offset(b).ok_or("no es un bundle single-file de .NET (o es un apphost sin bundle)")?;
+    let off = header_offset(b)
+        .ok_or("no es un bundle single-file de .NET (o es un apphost sin bundle)")?;
     let mut r = Rd::at(b, off);
     let major = r.u32le().ok_or("manifiesto truncado")?;
     let minor = r.u32le().ok_or("manifiesto truncado")?;
@@ -54,8 +56,14 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let mut files = Vec::new();
     let mut main_dll = None;
     for _ in 0..n.clamp(0, 100_000) {
-        let (Some(fo), Some(fs)) = (r.u64le(), r.u64le()) else { break };
-        let cs = if major >= 6 { r.u64le().unwrap_or(0) } else { 0 };
+        let (Some(fo), Some(fs)) = (r.u64le(), r.u64le()) else {
+            break;
+        };
+        let cs = if major >= 6 {
+            r.u64le().unwrap_or(0)
+        } else {
+            0
+        };
         let Some(ty) = r.u8() else { break };
         let Some(path) = str7(&mut r) else { break };
         let kind = match ty {
@@ -66,18 +74,37 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             5 => "symbols",
             _ => "other",
         };
-        if ty == 1 && main_dll.is_none() && !path.starts_with("System.") && !path.starts_with("Microsoft.") {
+        if ty == 1
+            && main_dll.is_none()
+            && !path.starts_with("System.")
+            && !path.starts_with("Microsoft.")
+        {
             main_dll = Some(path.clone());
         }
-        files.push(json!({ "path": path, "type": kind, "offset": fo, "size": fs, "compressed_size": cs }));
+        files.push(
+            json!({ "path": path, "type": kind, "offset": fo, "size": fs, "compressed_size": cs }),
+        );
     }
     if (files.len() as i64) < i64::from(n) {
-        rep = rep.limit("truncated", "el manifiesto declara más ficheros de los que se pudieron leer");
+        rep = rep.limit(
+            "truncated",
+            "el manifiesto declara más ficheros de los que se pudieron leer",
+        );
     }
-    let rc = extra["runtimeconfig_json"]["offset"].as_i64().zip(extra["runtimeconfig_json"]["size"].as_i64()).and_then(|(o, s)| b.get(o as usize..(o + s) as usize)).and_then(|x| serde_json::from_slice::<Value>(x).ok());
-    let tfm = rc.as_ref().and_then(|v| v["runtimeOptions"]["tfm"].as_str().map(str::to_string));
+    let rc = extra["runtimeconfig_json"]["offset"]
+        .as_i64()
+        .zip(extra["runtimeconfig_json"]["size"].as_i64())
+        .and_then(|(o, s)| b.get(o as usize..(o + s) as usize))
+        .and_then(|x| serde_json::from_slice::<Value>(x).ok());
+    let tfm = rc
+        .as_ref()
+        .and_then(|v| v["runtimeOptions"]["tfm"].as_str().map(str::to_string));
     rep = rep.loc(Location::at_offset(off as u64).fact("manifiesto del bundle"));
-    rep.summary = format!("bundle .NET single-file v{major}.{minor}: {} ficheros{}", files.len(), tfm.as_ref().map(|t| format!(", {t}")).unwrap_or_default());
+    rep.summary = format!(
+        "bundle .NET single-file v{major}.{minor}: {} ficheros{}",
+        files.len(),
+        tfm.as_ref().map(|t| format!(", {t}")).unwrap_or_default()
+    );
     rep.data = json!({ "manifest_offset": off, "version": format!("{major}.{minor}"), "bundle_id": id, "files": files, "main_assembly_guess": main_dll, "runtimeconfig": rc, "target_framework": tfm, "extra": extra });
     rep.coverage = Coverage::complete(rep.data["files"].as_array().map_or(0, Vec::len) as u64);
     Ok(rep)

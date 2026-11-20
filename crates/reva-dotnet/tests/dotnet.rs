@@ -1,10 +1,20 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use reva_artifacts::Input;
 use std::path::PathBuf;
 
 fn fx(n: &str) -> Vec<u8> {
-    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts").join(n)).unwrap()
+    std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/artifacts")
+            .join(n),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -13,15 +23,29 @@ fn clrloader_metadata() {
     let img = reva_dotnet::open(&b).unwrap();
     let (v, limits) = reva_dotnet::describe(&img, 1000);
     assert_eq!(v["assembly"]["name"], "ClrLoader");
-    assert_eq!(v["attributes"]["target_framework"], ".NETFramework,Version=v4.6.1");
+    assert_eq!(
+        v["attributes"]["target_framework"],
+        ".NETFramework,Version=v4.6.1"
+    );
     assert_eq!(v["assembly_refs"][0]["name"], "mscorlib");
-    assert_eq!(v["assembly_refs"][0]["public_key_token"], "b77a5c561934e089");
+    assert_eq!(
+        v["assembly_refs"][0]["public_key_token"],
+        "b77a5c561934e089"
+    );
     assert_eq!(v["unmanaged_exports"], true);
     assert!(limits.iter().any(|l| l.contains("VTableFixups")));
     assert_eq!(v["table_rows"]["MethodDef"], 23);
     assert_eq!(v["table_rows"]["TypeDef"], 6);
-    assert!(v["types"].as_array().unwrap().iter().any(|t| t["name"] == "ClrLoader.DomainSetup/EntryPoint" && t["kind"] == "delegate"));
-    assert!(v["user_strings"].as_array().unwrap().iter().any(|s| s == "Creating AppDomain "));
+    assert!(v["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t["name"] == "ClrLoader.DomainSetup/EntryPoint" && t["kind"] == "delegate"));
+    assert!(v["user_strings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s == "Creating AppDomain "));
 }
 
 #[test]
@@ -35,7 +59,11 @@ fn clrloader_il() {
     assert!(text.contains("IL_0059: call static System.AppDomain System.AppDomain::CreateDomain(string, System.Security.Policy.Evidence, System.AppDomainSetup)"));
     assert!(text.contains("IL_0030: brtrue.s IL_0098"));
     assert!(text.ends_with("IL_009d: ret\n"));
-    assert!(il["strings"].as_array().unwrap().iter().any(|s| s == "Located domain {0}"));
+    assert!(il["strings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s == "Located domain {0}"));
     // por token
     let t = reva_dotnet::find_methods(&img, "0x06000004");
     assert_eq!(t, rows);
@@ -51,19 +79,34 @@ fn python_runtime_pinvoke_and_scale() {
     assert_eq!(v["pinvoke"].as_array().unwrap().len(), 16);
     assert_eq!(v["flags"]["strong_name_signed"], true);
     assert_eq!(v["assembly"]["public_key_token"], "5000fea6cba702dd");
-    let p = v["pinvoke"].as_array().unwrap().iter().find(|p| p["entry_point"] == "dlopen").unwrap();
+    let p = v["pinvoke"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["entry_point"] == "dlopen")
+        .unwrap();
     assert_eq!(p["module"], "libdl.so");
     assert_eq!(p["signature"], "static nint dlopen(string, int)");
-    assert!(v["native_dependencies"].as_array().unwrap().iter().any(|n| n == "kernel32.dll"));
+    assert!(v["native_dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n == "kernel32.dll"));
     assert_eq!(v["resources"][0]["name"], "clr.py");
     let edges = reva_dotnet::call_edges(&img, 100_000);
     assert!(edges.len() > 5000);
-    assert!(t0.elapsed().as_secs() < 5, "demasiado lento: {:?}", t0.elapsed());
+    assert!(
+        t0.elapsed().as_secs() < 5,
+        "demasiado lento: {:?}",
+        t0.elapsed()
+    );
 }
 
 #[test]
 fn single_file_bundle() {
-    let r = reva_dotnet::bundle::inspect(&Input::from_bytes("app.exe", fx("dotnet_singlefile.exe"))).unwrap();
+    let r =
+        reva_dotnet::bundle::inspect(&Input::from_bytes("app.exe", fx("dotnet_singlefile.exe")))
+            .unwrap();
     assert_eq!(r.data["version"], "6.0");
     assert_eq!(r.data["bundle_id"], "RevaBundleId");
     assert_eq!(r.data["files"].as_array().unwrap().len(), 5);
@@ -89,7 +132,9 @@ fn robustness() {
         seed ^= seed << 17;
         seed
     };
-    let mut variants: Vec<Vec<u8>> = (1..40).map(|k| base[..base.len() * k / 40].to_vec()).collect();
+    let mut variants: Vec<Vec<u8>> = (1..40)
+        .map(|k| base[..base.len() * k / 40].to_vec())
+        .collect();
     for _ in 0..200 {
         let mut b = base.clone();
         for _ in 0..16 {

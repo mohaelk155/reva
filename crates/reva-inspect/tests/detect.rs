@@ -1,9 +1,16 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
 fn p(n: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts").join(n)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/artifacts")
+        .join(n)
 }
 
 #[test]
@@ -34,13 +41,23 @@ fn every_fixture_is_detected_as_expected() {
     ];
     for (f, k) in expect {
         let i = reva_artifacts::Input::from_path(&p(f)).unwrap();
-        assert_eq!(reva_inspect::detect(&i), Some(k), "{f}: candidatos {:?}", reva_inspect::candidates(&i));
+        assert_eq!(
+            reva_inspect::detect(&i),
+            Some(k),
+            "{f}: candidatos {:?}",
+            reva_inspect::candidates(&i)
+        );
     }
 }
 
 #[test]
 fn directories() {
-    for (d, k) in [("RevaDemo.app", "apple_bundle"), ("electron_app", "javascript_application"), ("website", "website"), ("install_demo", "installation")] {
+    for (d, k) in [
+        ("RevaDemo.app", "apple_bundle"),
+        ("electron_app", "javascript_application"),
+        ("website", "website"),
+        ("install_demo", "installation"),
+    ] {
         let r = reva_inspect::inspect_path(&p(d), None).unwrap();
         assert_eq!(r.kind, k, "{d}");
         assert!(!r.summary.is_empty());

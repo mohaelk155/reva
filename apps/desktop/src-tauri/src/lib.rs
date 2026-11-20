@@ -74,7 +74,9 @@ fn with<T>(st: &State<'_, AppState>, f: impl FnOnce(&Session) -> R<T>) -> R<T> {
         .session
         .read()
         .map_err(|_| loc_err("estado bloqueado".to_string()))?;
-    let s = g.as_ref().ok_or_else(|| loc_err("no hay ningún binario abierto".to_string()))?;
+    let s = g
+        .as_ref()
+        .ok_or_else(|| loc_err("no hay ningún binario abierto".to_string()))?;
     f(s).map_err(loc_err)
 }
 
@@ -83,7 +85,9 @@ fn with_mut<T>(st: &State<'_, AppState>, f: impl FnOnce(&mut Session) -> R<T>) -
         .session
         .write()
         .map_err(|_| "estado bloqueado".to_string())?;
-    let s = g.as_mut().ok_or_else(|| loc_err("no hay ningún binario abierto".to_string()))?;
+    let s = g
+        .as_mut()
+        .ok_or_else(|| loc_err("no hay ningún binario abierto".to_string()))?;
     f(s).map_err(loc_err)
 }
 
@@ -507,17 +511,30 @@ async fn analyze_all(app: AppHandle) -> R<Arc<reva_audit::AuditReport>> {
         let ui = reva_core::i18n::current();
         let emit = |e: reva_audit::Event| {
             let e = match e {
-                reva_audit::Event::Finding { finding } => reva_audit::Event::Finding { finding: finding.localized(ui) },
-                reva_audit::Event::Started { stage, number, title } => reva_audit::Event::Started {
+                reva_audit::Event::Finding { finding } => reva_audit::Event::Finding {
+                    finding: finding.localized(ui),
+                },
+                reva_audit::Event::Started {
                     stage,
                     number,
-                    title: if ui == reva_core::i18n::Lang::En { reva_audit::catalog().to_en(&title) } else { title },
+                    title,
+                } => reva_audit::Event::Started {
+                    stage,
+                    number,
+                    title: if ui == reva_core::i18n::Lang::En {
+                        reva_audit::catalog().to_en(&title)
+                    } else {
+                        title
+                    },
                 },
                 other => other,
             };
             let _ = handle.emit("audit://event", &e);
         };
-        Ok(reva_core::i18n::with_lang(reva_core::i18n::Lang::Es, || reva_audit::run(&p.img, &p.objc, &p.an, &s.file_name, &emit)))
+        Ok(reva_core::i18n::with_lang(
+            reva_core::i18n::Lang::Es,
+            || reva_audit::run(&p.img, &p.objc, &p.an, &s.file_name, &emit),
+        ))
     })
     .await;
     let report = match res {
@@ -571,7 +588,8 @@ async fn export_audit(state: State<'_, AppState>, format: String, path: String) 
     tauri::async_runtime::spawn_blocking(move || -> R<String> {
         let file = std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?;
         let mut w = std::io::BufWriter::new(file);
-        reva_core::i18n::with_lang(lang, || reva_audit::report::render(&report, f, &mut w)).map_err(|e| e.to_string())?;
+        reva_core::i18n::with_lang(lang, || reva_audit::report::render(&report, f, &mut w))
+            .map_err(|e| e.to_string())?;
         std::io::Write::flush(&mut w).map_err(|e| e.to_string())?;
         Ok(path)
     })

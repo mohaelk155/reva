@@ -187,16 +187,39 @@ fn reports_render_in_every_format() {
 fn english_report_has_no_spanish_presentation() {
     use reva_core::i18n::{with_lang, Lang};
     let (r, _) = with_lang(Lang::En, || audit("Audit_arm64"));
-    assert!(r.summary.iter().any(|s| s.starts_with("What it is:")), "{:?}", r.summary);
-    assert!(r.stages.iter().any(|s| s.title == "Cryptography and secrets"));
-    assert!(has(&r, "obfuscation.xor_routine", "emulated from _main+0x40 → \"https://secret.example.com\""));
+    assert!(
+        r.summary.iter().any(|s| s.starts_with("What it is:")),
+        "{:?}",
+        r.summary
+    );
+    assert!(r
+        .stages
+        .iter()
+        .any(|s| s.title == "Cryptography and secrets"));
+    assert!(has(
+        &r,
+        "obfuscation.xor_routine",
+        "emulated from _main+0x40 → \"https://secret.example.com\""
+    ));
     let mut md = Vec::new();
-    with_lang(Lang::En, || reva_audit::report::render(&r, reva_audit::report::Format::Markdown, &mut md)).unwrap();
+    with_lang(Lang::En, || {
+        reva_audit::report::render(&r, reva_audit::report::Format::Markdown, &mut md)
+    })
+    .unwrap();
     let md = String::from_utf8(md).unwrap();
     assert!(md.contains("# Analysis report"), "{md}");
-    let spanish = ["hallazgos", "Resumen ejecutivo", " de ", "Cómo deshacerlo", "sin referencias"];
+    let spanish = [
+        "hallazgos",
+        "Resumen ejecutivo",
+        " de ",
+        "Cómo deshacerlo",
+        "sin referencias",
+    ];
     for w in spanish {
-        assert!(!md.contains(w), "texto en español en el informe inglés: {w}");
+        assert!(
+            !md.contains(w),
+            "texto en español en el informe inglés: {w}"
+        );
     }
     // Y en español (por defecto) sigue igual.
     let (r, _) = audit("Audit_arm64");

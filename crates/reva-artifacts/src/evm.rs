@@ -7,17 +7,30 @@ use reva_core::evidence::{Coverage, Location};
 use serde_json::{json, Value};
 
 pub fn sniff(i: &Input) -> bool {
-    let t = std::str::from_utf8(i.bytes.get(..i.bytes.len().min(4096)).unwrap_or(&[])).unwrap_or("").trim();
+    let t = std::str::from_utf8(i.bytes.get(..i.bytes.len().min(4096)).unwrap_or(&[]))
+        .unwrap_or("")
+        .trim();
     let t = t.strip_prefix("0x").unwrap_or(t);
-    let looks_hex = t.len() > 20 && t.bytes().all(|c| c.is_ascii_hexdigit() || c.is_ascii_whitespace());
-    (looks_hex && (t.starts_with("6080") || t.starts_with("6060"))) || i.ext() == "evm" || (i.bytes.starts_with(&[0x60, 0x80, 0x60, 0x40]))
+    let looks_hex = t.len() > 20
+        && t.bytes()
+            .all(|c| c.is_ascii_hexdigit() || c.is_ascii_whitespace());
+    (looks_hex && (t.starts_with("6080") || t.starts_with("6060")))
+        || i.ext() == "evm"
+        || (i.bytes.starts_with(&[0x60, 0x80, 0x60, 0x40]))
 }
 
 fn decode_input(b: &[u8]) -> Vec<u8> {
     let t = std::str::from_utf8(b).unwrap_or("");
-    let t: String = t.trim().trim_start_matches("0x").chars().filter(|c| !c.is_whitespace()).collect();
+    let t: String = t
+        .trim()
+        .trim_start_matches("0x")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
     if t.len() > 2 && t.bytes().all(|c| c.is_ascii_hexdigit()) {
-        (0..t.len() / 2).filter_map(|k| u8::from_str_radix(t.get(2 * k..2 * k + 2)?, 16).ok()).collect()
+        (0..t.len() / 2)
+            .filter_map(|k| u8::from_str_radix(t.get(2 * k..2 * k + 2)?, 16).ok())
+            .collect()
     } else {
         b.to_vec()
     }
@@ -25,17 +38,86 @@ fn decode_input(b: &[u8]) -> Vec<u8> {
 
 fn opname(op: u8) -> String {
     let n = match op {
-        0x00 => "STOP", 0x01 => "ADD", 0x02 => "MUL", 0x03 => "SUB", 0x04 => "DIV", 0x05 => "SDIV", 0x06 => "MOD", 0x07 => "SMOD",
-        0x08 => "ADDMOD", 0x09 => "MULMOD", 0x0a => "EXP", 0x0b => "SIGNEXTEND", 0x10 => "LT", 0x11 => "GT", 0x12 => "SLT", 0x13 => "SGT",
-        0x14 => "EQ", 0x15 => "ISZERO", 0x16 => "AND", 0x17 => "OR", 0x18 => "XOR", 0x19 => "NOT", 0x1a => "BYTE", 0x1b => "SHL", 0x1c => "SHR", 0x1d => "SAR",
-        0x20 => "KECCAK256", 0x30 => "ADDRESS", 0x31 => "BALANCE", 0x32 => "ORIGIN", 0x33 => "CALLER", 0x34 => "CALLVALUE", 0x35 => "CALLDATALOAD",
-        0x36 => "CALLDATASIZE", 0x37 => "CALLDATACOPY", 0x38 => "CODESIZE", 0x39 => "CODECOPY", 0x3a => "GASPRICE", 0x3b => "EXTCODESIZE",
-        0x3c => "EXTCODECOPY", 0x3d => "RETURNDATASIZE", 0x3e => "RETURNDATACOPY", 0x3f => "EXTCODEHASH", 0x40 => "BLOCKHASH", 0x41 => "COINBASE",
-        0x42 => "TIMESTAMP", 0x43 => "NUMBER", 0x44 => "PREVRANDAO", 0x45 => "GASLIMIT", 0x46 => "CHAINID", 0x47 => "SELFBALANCE", 0x48 => "BASEFEE",
-        0x49 => "BLOBHASH", 0x4a => "BLOBBASEFEE", 0x50 => "POP", 0x51 => "MLOAD", 0x52 => "MSTORE", 0x53 => "MSTORE8", 0x54 => "SLOAD", 0x55 => "SSTORE",
-        0x56 => "JUMP", 0x57 => "JUMPI", 0x58 => "PC", 0x59 => "MSIZE", 0x5a => "GAS", 0x5b => "JUMPDEST", 0x5c => "TLOAD", 0x5d => "TSTORE", 0x5e => "MCOPY", 0x5f => "PUSH0",
-        0xf0 => "CREATE", 0xf1 => "CALL", 0xf2 => "CALLCODE", 0xf3 => "RETURN", 0xf4 => "DELEGATECALL", 0xf5 => "CREATE2", 0xfa => "STATICCALL",
-        0xfd => "REVERT", 0xfe => "INVALID", 0xff => "SELFDESTRUCT",
+        0x00 => "STOP",
+        0x01 => "ADD",
+        0x02 => "MUL",
+        0x03 => "SUB",
+        0x04 => "DIV",
+        0x05 => "SDIV",
+        0x06 => "MOD",
+        0x07 => "SMOD",
+        0x08 => "ADDMOD",
+        0x09 => "MULMOD",
+        0x0a => "EXP",
+        0x0b => "SIGNEXTEND",
+        0x10 => "LT",
+        0x11 => "GT",
+        0x12 => "SLT",
+        0x13 => "SGT",
+        0x14 => "EQ",
+        0x15 => "ISZERO",
+        0x16 => "AND",
+        0x17 => "OR",
+        0x18 => "XOR",
+        0x19 => "NOT",
+        0x1a => "BYTE",
+        0x1b => "SHL",
+        0x1c => "SHR",
+        0x1d => "SAR",
+        0x20 => "KECCAK256",
+        0x30 => "ADDRESS",
+        0x31 => "BALANCE",
+        0x32 => "ORIGIN",
+        0x33 => "CALLER",
+        0x34 => "CALLVALUE",
+        0x35 => "CALLDATALOAD",
+        0x36 => "CALLDATASIZE",
+        0x37 => "CALLDATACOPY",
+        0x38 => "CODESIZE",
+        0x39 => "CODECOPY",
+        0x3a => "GASPRICE",
+        0x3b => "EXTCODESIZE",
+        0x3c => "EXTCODECOPY",
+        0x3d => "RETURNDATASIZE",
+        0x3e => "RETURNDATACOPY",
+        0x3f => "EXTCODEHASH",
+        0x40 => "BLOCKHASH",
+        0x41 => "COINBASE",
+        0x42 => "TIMESTAMP",
+        0x43 => "NUMBER",
+        0x44 => "PREVRANDAO",
+        0x45 => "GASLIMIT",
+        0x46 => "CHAINID",
+        0x47 => "SELFBALANCE",
+        0x48 => "BASEFEE",
+        0x49 => "BLOBHASH",
+        0x4a => "BLOBBASEFEE",
+        0x50 => "POP",
+        0x51 => "MLOAD",
+        0x52 => "MSTORE",
+        0x53 => "MSTORE8",
+        0x54 => "SLOAD",
+        0x55 => "SSTORE",
+        0x56 => "JUMP",
+        0x57 => "JUMPI",
+        0x58 => "PC",
+        0x59 => "MSIZE",
+        0x5a => "GAS",
+        0x5b => "JUMPDEST",
+        0x5c => "TLOAD",
+        0x5d => "TSTORE",
+        0x5e => "MCOPY",
+        0x5f => "PUSH0",
+        0xf0 => "CREATE",
+        0xf1 => "CALL",
+        0xf2 => "CALLCODE",
+        0xf3 => "RETURN",
+        0xf4 => "DELEGATECALL",
+        0xf5 => "CREATE2",
+        0xfa => "STATICCALL",
+        0xfd => "REVERT",
+        0xfe => "INVALID",
+        0xff => "SELFDESTRUCT",
         0x60..=0x7f => return format!("PUSH{}", op - 0x5f),
         0x80..=0x8f => return format!("DUP{}", op - 0x7f),
         0x90..=0x9f => return format!("SWAP{}", op - 0x8f),
@@ -56,8 +138,15 @@ fn disasm(code: &[u8]) -> Vec<Ins> {
     let mut pc = 0;
     while pc < code.len() {
         let op = code[pc];
-        let n = if (0x60..=0x7f).contains(&op) { usize::from(op - 0x5f) } else { 0 };
-        let imm = code.get(pc + 1..(pc + 1 + n).min(code.len())).unwrap_or(&[]).to_vec();
+        let n = if (0x60..=0x7f).contains(&op) {
+            usize::from(op - 0x5f)
+        } else {
+            0
+        };
+        let imm = code
+            .get(pc + 1..(pc + 1 + n).min(code.len()))
+            .unwrap_or(&[])
+            .to_vec();
         v.push(Ins { pc, op, imm });
         pc += 1 + n;
     }
@@ -65,7 +154,12 @@ fn disasm(code: &[u8]) -> Vec<Ins> {
 }
 
 fn imm_u(i: &Ins) -> u128 {
-    i.imm.iter().rev().take(16).rev().fold(0u128, |a, b| (a << 8) | u128::from(*b))
+    i.imm
+        .iter()
+        .rev()
+        .take(16)
+        .rev()
+        .fold(0u128, |a, b| (a << 8) | u128::from(*b))
 }
 
 /// Selectores conocidos (subconjunto de 4byte.directory: ERC-20/721/Ownable).
@@ -118,7 +212,9 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             let m = &all[all.len() - 2 - l..all.len() - 2];
             if m.first().is_some_and(|b| (0xa0..=0xbf).contains(b)) {
                 let has = |k: &[u8]| crate::util::find(m, k).is_some();
-                let solc = crate::util::find(m, b"dsolc").and_then(|p| m.get(p + 6..p + 9)).map(|v| format!("{}.{}.{}", v[0], v[1], v[2]));
+                let solc = crate::util::find(m, b"dsolc")
+                    .and_then(|p| m.get(p + 6..p + 9))
+                    .map(|v| format!("{}.{}.{}", v[0], v[1], v[2]));
                 metadata = json!({ "length": l, "ipfs": has(b"dipfs"), "bzzr0": has(b"ebzzr0"), "bzzr1": has(b"ebzzr1"), "solc_version": solc, "experimental": has(b"lexperimental") });
                 code = &all[..all.len() - 2 - l];
             }
@@ -126,11 +222,13 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     }
     let ins = disasm(code);
     // ¿Es initcode? CODECOPY + RETURN al principio con otro 6080 dentro.
-    let is_init = ins.iter().take(40).any(|x| x.op == 0x39) && crate::util::find(&code[2.min(code.len())..], &[0x60, 0x80, 0x60, 0x40]).is_some();
+    let is_init = ins.iter().take(40).any(|x| x.op == 0x39)
+        && crate::util::find(&code[2.min(code.len())..], &[0x60, 0x80, 0x60, 0x40]).is_some();
     if is_init {
         rep = rep.limit("creation_code", "parece bytecode de creación (constructor + runtime); los selectores se buscan en todo el código");
     }
-    let jumpdests: std::collections::HashSet<usize> = ins.iter().filter(|x| x.op == 0x5b).map(|x| x.pc).collect();
+    let jumpdests: std::collections::HashSet<usize> =
+        ins.iter().filter(|x| x.op == 0x5b).map(|x| x.pc).collect();
     // Dispatcher: PUSH4 sel; (DUP?) EQ; PUSH2 dest; JUMPI   o   PUSH4 sel; GT…
     let mut fns: Vec<Value> = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -143,7 +241,9 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         let tail: Vec<&Ins> = ins.iter().skip(w + 1).take(4).collect();
         let eq = tail.iter().position(|x| x.op == 0x14);
         let Some(e) = eq else { continue };
-        let Some(push) = tail.get(e + 1).filter(|x| (0x60..=0x7f).contains(&x.op)) else { continue };
+        let Some(push) = tail.get(e + 1).filter(|x| (0x60..=0x7f).contains(&x.op)) else {
+            continue;
+        };
         if tail.get(e + 2).map(|x| x.op) != Some(0x57) {
             continue;
         }
@@ -172,7 +272,10 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
                     match x.op {
                         0x34 if k < s + 4 => {
                             // CALLVALUE DUP1 ISZERO PUSH JUMPI → no payable
-                            if ins.get(k + 1..k + 5).is_some_and(|t| t.iter().any(|y| y.op == 0x15)) {
+                            if ins
+                                .get(k + 1..k + 5)
+                                .is_some_and(|t| t.iter().any(|y| y.op == 0x15))
+                            {
                                 payable = false;
                             }
                         }
@@ -180,7 +283,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
                         0x54 => reads = true,
                         0xf1 | 0xf2 | 0xf4 | 0xfa | 0xf0 | 0xf5 => calls = true,
                         0x35 => {
-                            if let Some(p) = k.checked_sub(1).and_then(|p| ins.get(p)).filter(|y| (0x60..=0x7f).contains(&y.op)) {
+                            if let Some(p) = k
+                                .checked_sub(1)
+                                .and_then(|p| ins.get(p))
+                                .filter(|y| (0x60..=0x7f).contains(&y.op))
+                            {
                                 let o = imm_u(p);
                                 if o >= 4 && (o - 4).is_multiple_of(32) {
                                     args.insert(((o - 4) / 32) as u64);
@@ -190,7 +297,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
                         _ => {}
                     }
                     if x.op == 0x56 || x.op == 0x57 {
-                        if let Some(p) = k.checked_sub(1).and_then(|p| ins.get(p)).filter(|y| (0x60..=0x7f).contains(&y.op)) {
+                        if let Some(p) = k
+                            .checked_sub(1)
+                            .and_then(|p| ins.get(p))
+                            .filter(|y| (0x60..=0x7f).contains(&y.op))
+                        {
                             let d = imm_u(p) as usize;
                             if jumpdests.contains(&d) {
                                 if let Some(t) = ins.iter().position(|y| y.pc == d) {
@@ -210,7 +321,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
             }
         }
         let mutability = if writes || calls {
-            if payable { "payable" } else { "nonpayable" }
+            if payable {
+                "payable"
+            } else {
+                "nonpayable"
+            }
         } else if payable {
             "payable"
         } else if reads {
@@ -218,7 +333,11 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
         } else {
             "pure_or_view"
         };
-        rep = rep.loc(Location::at_offset(a.pc as u64).fact(format!("selector 0x{sel:08x} → {dest:#x}")).inferred());
+        rep = rep.loc(
+            Location::at_offset(a.pc as u64)
+                .fact(format!("selector 0x{sel:08x} → {dest:#x}"))
+                .inferred(),
+        );
         fns.push(json!({
             "selector": format!("0x{sel:08x}"), "entry_offset": format!("{dest:#x}"), "valid_jumpdest": jumpdests.contains(&dest),
             "known_signature": known(sel),
@@ -234,8 +353,23 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     if fns.is_empty() {
         rep = rep.limit("no_dispatcher", "no se encontró un dispatcher de selectores (proxy, Vyper con otra forma, o código ofuscado)");
     }
-    let preview: Vec<String> = ins.iter().take(200).map(|x| if x.imm.is_empty() { format!("{:#06x} {}", x.pc, opname(x.op)) } else { format!("{:#06x} {} 0x{}", x.pc, opname(x.op), hex(&x.imm)) }).collect();
-    rep.summary = format!("{} funciones públicas (selectores), {} bytes de código{}", fns.len(), code.len(), if delegate { ", usa DELEGATECALL" } else { "" });
+    let preview: Vec<String> = ins
+        .iter()
+        .take(200)
+        .map(|x| {
+            if x.imm.is_empty() {
+                format!("{:#06x} {}", x.pc, opname(x.op))
+            } else {
+                format!("{:#06x} {} 0x{}", x.pc, opname(x.op), hex(&x.imm))
+            }
+        })
+        .collect();
+    rep.summary = format!(
+        "{} funciones públicas (selectores), {} bytes de código{}",
+        fns.len(),
+        code.len(),
+        if delegate { ", usa DELEGATECALL" } else { "" }
+    );
     rep.data = json!({
         "code_size": code.len(), "instructions": ins.len(), "jumpdests": jumpdests.len(), "creation_code": is_init,
         "functions": fns, "push4_count": push4, "has_fallback_check": has_fallback, "uses_delegatecall": delegate,

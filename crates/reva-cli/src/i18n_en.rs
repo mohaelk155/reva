@@ -7,6 +7,49 @@ use reva_core::i18n::Catalog;
 use std::sync::OnceLock;
 
 const OUT: &[(&str, &str)] = &[
+    ("cobertura: {}", "coverage: {}"),
+    ("completa", "complete"),
+    ("parcial", "partial"),
+    ("desconocida", "unknown"),
+    ("ubicaciones con evidencia: {#}", "locations with evidence: {#}"),
+    ("  límite [{}]: {}", "  limit [{}]: {}"),
+    ("{#} evidencias exportadas a {}", "{#} evidence items exported to {}"),
+    ("sin evidencias guardadas (usa reva trace o el servidor MCP)", "no stored evidence (use reva trace or the MCP server)"),
+    ("veredicto: {}", "verdict: {}"),
+    ("{#} cambios de comportamiento", "{#} behavior changes"),
+    ("{#} diferencias", "{#} differences"),
+    ("{#} rutas", "{#} paths"),
+    ("{#} semillas, {#} funciones", "{#} seeds, {#} functions"),
+    ("{#} sitios de llamada", "{#} call sites"),
+    ("{#} handlers", "{#} handlers"),
+    ("{#} nodos, {#} aristas", "{#} nodes, {#} edges"),
+    ("{#} tipos de desconocido", "{#} kinds of unknowns"),
+    ("Plan de captura de {} ({}, {#} s) — no se ejecuta nada", "Capture plan for {} ({}, {#} s) — nothing is executed"),
+    ("Después: reva capture <fichero>", "Afterwards: reva capture <file>"),
+    ("No se detectó ningún agente (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI). Usa --agent para forzarlo.", "No agent detected (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI). Use --agent to force one."),
+    ("✓ {}: ya configurado ({})", "✓ {}: already configured ({})"),
+    ("✓ {}: skill al día ({})", "✓ {}: skill up to date ({})"),
+    ("● {}: skill → {}", "● {}: skill → {}"),
+    ("Nada que cambiar.", "Nothing to change."),
+    ("--dry-run: no se ha escrito nada.", "--dry-run: nothing was written."),
+    ("Cancelado.", "Cancelled."),
+    ("escrito {} (copia: {})", "written {} (backup: {})"),
+    ("creado {}", "created {}"),
+    ("Listo. Reinicia el agente para que cargue el servidor MCP «reva».", "Done. Restart the agent so it loads the «reva» MCP server."),
+    ("¿Aplicar estos cambios? [s/N]", "Apply these changes? [y/N]"),
+    ("{} ({}) — {#} ficheros extraídos en {}", "{} ({}) — {#} files extracted to {}"),
+    ("{}: {#} DEX, {#} clases ({#} de la app), {#} métodos, APIs sensibles: {}", "{}: {#} DEX, {#} classes ({#} from the app), {#} methods, sensitive APIs: {}"),
+    ("firmware {#} bytes: {#} regiones ({}), {#}/{#} bloques de alta entropía{}", "firmware {#} bytes: {#} regions ({}), {#}/{#} high-entropy blocks{}"),
+    ("{#} ficheros JS, {#} imports externos, {#} rutas, {#} endpoints, IPC {#}↔{#}, {#} ajustes inseguros, {#} add-ons nativos{}", "{#} JS files, {#} external imports, {#} routes, {#} endpoints, IPC {#}↔{#}, {#} insecure settings, {#} native add-ons{}"),
+    ("{#} peticiones, {#} hosts, {#} endpoints, {#} en HTTP en claro", "{#} requests, {#} hosts, {#} endpoints, {#} over cleartext HTTP"),
+    ("módulo wasm válido: {#} imports, {#} exports, {#} funciones ({#} decodificadas)", "valid wasm module: {#} imports, {#} exports, {#} functions ({#} decoded)"),
+    ("módulo wasm con errores: {#} imports, {#} exports, {#} funciones ({#} decodificadas)", "wasm module with errors: {#} imports, {#} exports, {#} functions ({#} decoded)"),
+    ("método no encontrado: {}", "method not found: {}"),
+    ("el modo {} necesita un argumento", "mode {} needs an argument"),
+    ("falta --to", "missing --to"),
+    ("no es una captura reconocida (pcap/pcapng, HAR, SAZ, sigrok, strace, Procmon CSV)", "not a recognized capture (pcap/pcapng, HAR, SAZ, sigrok, strace, Procmon CSV)"),
+    ("formato no reconocido: usa --kind o el análisis nativo (reva info/audit)", "unrecognized format: use --kind or native analysis (reva info/audit)"),
+    ("Reva MCP (HTTP) en http://{}:{#}/mcp", "Reva MCP (HTTP) at http://{}:{#}/mcp"),
     ("reva: {}", "reva: {}"),
     ("arquitectura desconocida: {}", "unknown architecture: {}"),
     ("Sin metadatos Swift (__swift5_types vacío o ausente).", "No Swift metadata (__swift5_types empty or missing)."),
@@ -73,6 +116,34 @@ const OUT: &[(&str, &str)] = &[
 ];
 
 const HELP: &[(&str, &str)] = &[
+    ("Transporte HTTP (streamable HTTP en /mcp) en vez de stdio", "HTTP transport (streamable HTTP on /mcp) instead of stdio"),
+    ("Interfaz de escucha (por defecto solo loopback)", "Listen interface (loopback only by default)"),
+    ("Hosts permitidos (obligatorio fuera de loopback), separados por comas", "Allowed hosts (required outside loopback), comma-separated"),
+    ("Inspecciona cualquier fichero o carpeta (APK, .NET, WASM, firmware, capturas, Electron…)", "Inspect any file or folder (APK, .NET, WASM, firmware, captures, Electron…)"),
+    ("Fuerza el formato (ver `reva inspect --list x`)", "Force the format (see `reva inspect --list x`)"),
+    ("Lista los formatos disponibles", "List the available formats"),
+    ("Sin recortar listas largas", "Do not truncate long lists"),
+    ("Análisis Android (APK/DEX): manifiesto, DEX, APIs sensibles, JNI; --method para un método", "Android analysis (APK/DEX): manifest, DEX, sensitive APIs, JNI; --method for one method"),
+    ("Descompila con JADX (si está instalado) a esta carpeta", "Decompile with JADX (if installed) into this folder"),
+    ("Ensamblado .NET: metadatos, P/Invoke, deps nativas; --method para el CIL", ".NET assembly: metadata, P/Invoke, native deps; --method for the CIL"),
+    ("App JavaScript/Electron (carpeta, app.asar o .js)", "JavaScript/Electron app (folder, app.asar or .js)"),
+    ("Firmware: regiones, entropía, handoff; --extract para extraer", "Firmware: regions, entropy, handoff; --extract to extract"),
+    ("Capturas: pcap/pcapng, HAR, SAZ, sigrok, strace, Procmon CSV (--tshark para estadísticas extra)", "Captures: pcap/pcapng, HAR, SAZ, sigrok, strace, Procmon CSV (--tshark for extra statistics)"),
+    ("Plan de captura de proceso acotada (no ejecuta nada)", "Bounded process-capture plan (executes nothing)"),
+    ("Compara dos artefactos (o, con --behavior, dos binarios nativos por comportamiento)", "Compare two artifacts (or, with --behavior, two native binaries by behavior)"),
+    ("Cambios de comportamiento entre dos binarios nativos", "Behavior changes between two native binaries"),
+    ("Compara dos funciones: A[:B]", "Compare two functions: A[:B]"),
+    ("Trazas sobre un binario nativo: path, build-path, feature, values, ui, graph, unknowns", "Traces on a native binary: path, build-path, feature, values, ui, graph, unknowns"),
+    ("Origen/objetivo/consulta según el modo", "Source/target/query depending on the mode"),
+    ("Destino (modo path)", "Destination (path mode)"),
+    ("Sin emulación (modo values)", "No emulation (values mode)"),
+    ("Evidencias guardadas de un fichero (y exportación a JSON)", "Stored evidence for a file (and JSON export)"),
+    ("Proveedores externos (IDA, Ghidra, Hopper, Rizin, objdump) y herramientas opcionales", "External providers (IDA, Ghidra, Hopper, Rizin, objdump) and optional tools"),
+    ("Configura Reva como servidor MCP en tus agentes (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI)", "Set Reva up as an MCP server in your agents (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI)"),
+    ("Solo este agente (claude-code, claude-desktop, cursor, codex, gemini)", "Only this agent (claude-code, claude-desktop, cursor, codex, gemini)"),
+    ("Muestra los cambios sin escribir nada", "Show the changes without writing anything"),
+    ("No pide confirmación", "Do not ask for confirmation"),
+    ("Servidor MCP por stdio: Claude (u otro asistente) consulta el binario directamente", "MCP server (stdio or HTTP): Claude or another assistant queries the binary directly"),
     ("Reva — análisis estático de binarios (Mach-O)", "Reva — static binary analysis (Mach-O, ELF, PE)"),
     ("Reva — análisis estático de binarios (Mach-O, ELF, PE)", "Reva — static binary analysis (Mach-O, ELF, PE)"),
     ("Idioma de la salida: es (por defecto) o en. También REVA_LANG", "Output language: es (default) or en. Also REVA_LANG"),
@@ -151,27 +222,39 @@ pub fn help() -> &'static Catalog {
 }
 
 /// Traduce la ayuda de clap (about de cada subcomando y help de cada argumento).
-pub fn localize_help(cmd: clap::Command, extra: &'static [(&'static str, &'static str)]) -> clap::Command {
+pub fn localize_help(
+    cmd: clap::Command,
+    extra: &'static [(&'static str, &'static str)],
+) -> clap::Command {
     let cat = help();
     let tr = |s: &str| -> String {
         let t = cat.to_en(s);
         if t != s {
             return t;
         }
-        extra.iter().find(|(es, _)| *es == s).map_or_else(|| s.to_string(), |(_, en)| (*en).to_string())
+        extra
+            .iter()
+            .find(|(es, _)| *es == s)
+            .map_or_else(|| s.to_string(), |(_, en)| (*en).to_string())
     };
     fn walk(mut c: clap::Command, tr: &dyn Fn(&str) -> String) -> clap::Command {
         if let Some(a) = c.get_about().map(|a| a.to_string()) {
             c = c.about(tr(&a));
         }
-        let ids: Vec<(String, Option<String>)> = c.get_arguments().map(|a| (a.get_id().to_string(), a.get_help().map(|h| h.to_string()))).collect();
+        let ids: Vec<(String, Option<String>)> = c
+            .get_arguments()
+            .map(|a| (a.get_id().to_string(), a.get_help().map(|h| h.to_string())))
+            .collect();
         for (id, h) in ids {
             if let Some(h) = h {
                 let en = tr(&h);
                 c = c.mut_arg(id, move |a| a.help(en));
             }
         }
-        let subs: Vec<String> = c.get_subcommands().map(|s| s.get_name().to_string()).collect();
+        let subs: Vec<String> = c
+            .get_subcommands()
+            .map(|s| s.get_name().to_string())
+            .collect();
         for s in subs {
             c = c.mut_subcommand(s, |sc| walk(sc, tr));
         }

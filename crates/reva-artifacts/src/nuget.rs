@@ -9,11 +9,17 @@ use reva_core::evidence::Location;
 use serde_json::{json, Value};
 
 pub fn sniff(i: &Input) -> bool {
-    is_zip(&i.bytes) && (i.ext() == "nupkg" || crate::util::find(&i.bytes, b".nuspec").is_some() && crate::util::find(&i.bytes, b"[Content_Types].xml").is_some())
+    is_zip(&i.bytes)
+        && (i.ext() == "nupkg"
+            || crate::util::find(&i.bytes, b".nuspec").is_some()
+                && crate::util::find(&i.bytes, b"[Content_Types].xml").is_some())
 }
 
 fn attr(e: &quick_xml::events::BytesStart<'_>, k: &str) -> Option<String> {
-    e.attributes().flatten().find(|a| a.key.local_name().as_ref() == k.as_bytes()).map(|a| String::from_utf8_lossy(&a.value).into_owned())
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.local_name().as_ref() == k.as_bytes())
+        .map(|a| String::from_utf8_lossy(&a.value).into_owned())
 }
 
 fn parse_nuspec(x: &str) -> Value {
@@ -24,13 +30,37 @@ fn parse_nuspec(x: &str) -> Value {
     let mut groups: Vec<Value> = Vec::new();
     let mut cur_group: Option<(String, Vec<Value>)> = None;
     let mut fw_refs = Vec::new();
-    let simple = ["id", "version", "title", "authors", "owners", "description", "summary", "projectUrl", "licenseUrl", "license", "repository", "tags", "copyright", "requireLicenseAcceptance", "developmentDependency", "releaseNotes", "icon", "readme", "language", "serviceable"];
+    let simple = [
+        "id",
+        "version",
+        "title",
+        "authors",
+        "owners",
+        "description",
+        "summary",
+        "projectUrl",
+        "licenseUrl",
+        "license",
+        "repository",
+        "tags",
+        "copyright",
+        "requireLicenseAcceptance",
+        "developmentDependency",
+        "releaseNotes",
+        "icon",
+        "readme",
+        "language",
+        "serviceable",
+    ];
     loop {
         match rd.read_event() {
             Ok(Event::Start(e)) => {
                 let n = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
                 if n == "group" && stack.last().map(String::as_str) == Some("dependencies") {
-                    cur_group = Some((attr(&e, "targetFramework").unwrap_or_else(|| "any".into()), vec![]));
+                    cur_group = Some((
+                        attr(&e, "targetFramework").unwrap_or_else(|| "any".into()),
+                        vec![],
+                    ));
                 }
                 if n == "repository" {
                     meta.insert("repository".into(), json!({ "type": attr(&e, "type"), "url": attr(&e, "url"), "commit": attr(&e, "commit") }));
@@ -84,8 +114,15 @@ fn parse_nuspec(x: &str) -> Value {
 }
 
 pub fn inspect(i: &Input) -> Result<Report, String> {
-    let files = read_zip(&i.bytes, &|n| n.ends_with(".nuspec") || n.ends_with(".p7s") || n.ends_with(".ps1"), 8 << 20)?;
-    let nuspec = files.iter().find(|f| f.name.ends_with(".nuspec") && !f.name.contains('/')).or_else(|| files.iter().find(|f| f.name.ends_with(".nuspec")));
+    let files = read_zip(
+        &i.bytes,
+        &|n| n.ends_with(".nuspec") || n.ends_with(".p7s") || n.ends_with(".ps1"),
+        8 << 20,
+    )?;
+    let nuspec = files
+        .iter()
+        .find(|f| f.name.ends_with(".nuspec") && !f.name.contains('/'))
+        .or_else(|| files.iter().find(|f| f.name.ends_with(".nuspec")));
     let mut rep = Report::new("nuget", "", Value::Null);
     let meta = match nuspec.and_then(|f| f.data.as_ref()) {
         Some(d) => parse_nuspec(&String::from_utf8_lossy(d)),
@@ -100,27 +137,62 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     let mut frameworks: Vec<String> = Vec::new();
     for f in &files {
         let lower = f.name.to_ascii_lowercase();
-        if lower.ends_with(".dll") || lower.ends_with(".exe") || lower.ends_with(".so") || lower.ends_with(".dylib") {
+        if lower.ends_with(".dll")
+            || lower.ends_with(".exe")
+            || lower.ends_with(".so")
+            || lower.ends_with(".dylib")
+        {
             let tfm = lower.split('/').nth(1).unwrap_or("").to_string();
-            if (lower.starts_with("lib/") || lower.starts_with("ref/")) && !tfm.is_empty() && !frameworks.contains(&tfm) {
+            if (lower.starts_with("lib/") || lower.starts_with("ref/"))
+                && !tfm.is_empty()
+                && !frameworks.contains(&tfm)
+            {
                 frameworks.push(tfm.clone());
             }
             assemblies.push(json!({ "path": f.name, "size": f.size, "framework": tfm, "native": lower.starts_with("runtimes/") }));
         } else if lower.ends_with(".ps1") {
             scripts.push(json!({ "path": f.name, "size": f.size, "preview": f.data.as_ref().map(|d| String::from_utf8_lossy(&d[..d.len().min(400)]).into_owned()) }));
-            rep = rep.loc(Location::file(f.name.clone()).fact("script PowerShell del paquete (se ejecuta en instalación en clientes antiguos)"));
-        } else if lower.starts_with("content/") || lower.starts_with("contentfiles/") || lower.starts_with("build/") || lower.starts_with("buildtransitive/") {
+            rep = rep.loc(Location::file(f.name.clone()).fact(
+                "script PowerShell del paquete (se ejecuta en instalación en clientes antiguos)",
+            ));
+        } else if lower.starts_with("content/")
+            || lower.starts_with("contentfiles/")
+            || lower.starts_with("build/")
+            || lower.starts_with("buildtransitive/")
+        {
             content.push(f.name.clone());
         }
     }
-    let sig = files.iter().find(|f| f.name == ".signature.p7s").and_then(|f| f.data.as_ref()).and_then(|d| crate::der::signed_data(d));
+    let sig = files
+        .iter()
+        .find(|f| f.name == ".signature.p7s")
+        .and_then(|f| f.data.as_ref())
+        .and_then(|d| crate::der::signed_data(d));
     let id = meta["id"].as_str().unwrap_or("?").to_string();
     let ver = meta["version"].as_str().unwrap_or("?").to_string();
-    let ndeps: usize = meta["dependency_groups"].as_array().map(|g| g.iter().map(|x| x["dependencies"].as_array().map_or(0, Vec::len)).sum()).unwrap_or(0);
-    rep.summary = format!("{id} {ver}: {} ensamblados, {ndeps} dependencias, {}", assemblies.len(), if sig.is_some() { "firmado" } else { "sin firma" });
+    let ndeps: usize = meta["dependency_groups"]
+        .as_array()
+        .map(|g| {
+            g.iter()
+                .map(|x| x["dependencies"].as_array().map_or(0, Vec::len))
+                .sum()
+        })
+        .unwrap_or(0);
+    rep.summary = format!(
+        "{id} {ver}: {} ensamblados, {ndeps} dependencias, {}",
+        assemblies.len(),
+        if sig.is_some() {
+            "firmado"
+        } else {
+            "sin firma"
+        }
+    );
     rep.data = json!({
         "metadata": meta, "frameworks": frameworks, "assemblies": assemblies, "install_scripts": scripts,
         "msbuild_and_content": content, "signature": sig, "entries": files.len(),
     });
-    Ok(rep.limit("not_verified", "la firma del paquete se decodifica pero no se verifica"))
+    Ok(rep.limit(
+        "not_verified",
+        "la firma del paquete se decodifica pero no se verifica",
+    ))
 }

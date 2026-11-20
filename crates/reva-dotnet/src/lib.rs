@@ -34,7 +34,10 @@ pub struct Image<'a> {
 
 impl<'a> Image<'a> {
     pub fn rva_to_off(&self, rva: u32) -> Option<usize> {
-        self.sections.iter().find(|(va, sz, _)| rva >= *va && rva < va.saturating_add(*sz)).map(|(va, _, p)| (rva - va + p) as usize)
+        self.sections
+            .iter()
+            .find(|(va, sz, _)| rva >= *va && rva < va.saturating_add(*sz))
+            .map(|(va, _, p)| (rva - va + p) as usize)
     }
 }
 
@@ -48,14 +51,31 @@ fn clr_dir(b: &[u8]) -> Option<(u32, u32)> {
         return None;
     }
     let pe = goblin::pe::PE::parse(b).ok()?;
-    let d = pe.header.optional_header?.data_directories.get_clr_runtime_header().copied()?;
+    let d = pe
+        .header
+        .optional_header?
+        .data_directories
+        .get_clr_runtime_header()
+        .copied()?;
     Some((d.virtual_address, d.size))
 }
 
 pub fn open(b: &[u8]) -> Result<Image<'_>, String> {
     let pe = goblin::pe::PE::parse(b).map_err(|e| format!("PE inválido: {e}"))?;
-    let (crva, _) = clr_dir(b).filter(|(r, _)| *r != 0).ok_or("no es un ensamblado .NET (sin cabecera CLR)")?;
-    let sections: Vec<(u32, u32, u32)> = pe.sections.iter().map(|s| (s.virtual_address, s.virtual_size.max(s.size_of_raw_data), s.pointer_to_raw_data)).collect();
+    let (crva, _) = clr_dir(b)
+        .filter(|(r, _)| *r != 0)
+        .ok_or("no es un ensamblado .NET (sin cabecera CLR)")?;
+    let sections: Vec<(u32, u32, u32)> = pe
+        .sections
+        .iter()
+        .map(|s| {
+            (
+                s.virtual_address,
+                s.virtual_size.max(s.size_of_raw_data),
+                s.pointer_to_raw_data,
+            )
+        })
+        .collect();
     let pe_imports: Vec<String> = pe.libraries.iter().map(|s| s.to_string()).collect();
     let image_base = pe.image_base;
     let tmp = Image {
@@ -69,11 +89,23 @@ pub fn open(b: &[u8]) -> Result<Image<'_>, String> {
         strong_name: (0, 0),
         managed_native_header: (0, 0),
         vtable_fixups: (0, 0),
-        md: Metadata { version: String::new(), strings: &[], us: &[], blob: &[], guid: &[], tables: vec![], uncompressed: false, streams: vec![], warnings: vec![] },
+        md: Metadata {
+            version: String::new(),
+            strings: &[],
+            us: &[],
+            blob: &[],
+            guid: &[],
+            tables: vec![],
+            uncompressed: false,
+            streams: vec![],
+            warnings: vec![],
+        },
         md_offset: 0,
         pe_imports,
     };
-    let coff = tmp.rva_to_off(crva).ok_or("cabecera CLR fuera de las secciones")?;
+    let coff = tmp
+        .rva_to_off(crva)
+        .ok_or("cabecera CLR fuera de las secciones")?;
     let mut r = reva_artifacts::util::Rd::at(b, coff);
     let _cb = r.u32le().ok_or("cabecera CLR truncada")?;
     let runtime = (r.u16le().unwrap_or(0), r.u16le().unwrap_or(0));
@@ -86,10 +118,26 @@ pub fn open(b: &[u8]) -> Result<Image<'_>, String> {
     let vt = (r.u32le().unwrap_or(0), r.u32le().unwrap_or(0));
     let _eat = (r.u32le(), r.u32le());
     let mnh = (r.u32le().unwrap_or(0), r.u32le().unwrap_or(0));
-    let mo = tmp.rva_to_off(md_rva).ok_or("metadatos fuera de las secciones")?;
-    let md_bytes = b.get(mo..mo.saturating_add(md_size as usize)).or_else(|| b.get(mo..)).ok_or("metadatos truncados")?;
+    let mo = tmp
+        .rva_to_off(md_rva)
+        .ok_or("metadatos fuera de las secciones")?;
+    let md_bytes = b
+        .get(mo..mo.saturating_add(md_size as usize))
+        .or_else(|| b.get(mo..))
+        .ok_or("metadatos truncados")?;
     let md = Metadata::parse(md_bytes, mo)?;
-    Ok(Image { clr_flags: flags, entry_token: entry, runtime, resources, strong_name, managed_native_header: mnh, vtable_fixups: vt, md, md_offset: mo, ..tmp })
+    Ok(Image {
+        clr_flags: flags,
+        entry_token: entry,
+        runtime,
+        resources,
+        strong_name,
+        managed_native_header: mnh,
+        vtable_fixups: vt,
+        md,
+        md_offset: mo,
+        ..tmp
+    })
 }
 
 /// Tipo propietario de un MethodDef (fila).
@@ -120,7 +168,13 @@ fn owner(m: &Metadata<'_>, row: u32, col: usize, child: u8) -> Option<String> {
 }
 
 fn version(m: &Metadata<'_>, t: u8, row: u32, first: usize) -> String {
-    format!("{}.{}.{}.{}", m.get(t, row, first), m.get(t, row, first + 1), m.get(t, row, first + 2), m.get(t, row, first + 3))
+    format!(
+        "{}.{}.{}.{}",
+        m.get(t, row, first),
+        m.get(t, row, first + 1),
+        m.get(t, row, first + 2),
+        m.get(t, row, first + 3)
+    )
 }
 
 fn pkt(b: &[u8]) -> Option<String> {
@@ -132,7 +186,9 @@ fn pkt(b: &[u8]) -> Option<String> {
     }
     // Clave pública completa → token = últimos 8 bytes del SHA-1, invertidos.
     let h = reva_artifacts::util::sha1(b);
-    let raw: Vec<u8> = (0..20).filter_map(|k| u8::from_str_radix(h.get(2 * k..2 * k + 2)?, 16).ok()).collect();
+    let raw: Vec<u8> = (0..20)
+        .filter_map(|k| u8::from_str_radix(h.get(2 * k..2 * k + 2)?, 16).ok())
+        .collect();
     let mut t: Vec<u8> = raw.get(12..20)?.to_vec();
     t.reverse();
     Some(reva_artifacts::util::hex(&t))
@@ -158,7 +214,10 @@ const OBFUSCATOR_ATTRS: &[(&str, &str)] = &[
 pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
     let m = &img.md;
     let mut limits: Vec<String> = m.warnings.clone();
-    let counts: serde_json::Map<String, Value> = (0..0x2du8).filter(|&t| m.rows(t) > 0).map(|t| (TABLE_NAMES[usize::from(t)].to_string(), json!(m.rows(t)))).collect();
+    let counts: serde_json::Map<String, Value> = (0..0x2du8)
+        .filter(|&t| m.rows(t) > 0)
+        .map(|t| (TABLE_NAMES[usize::from(t)].to_string(), json!(m.rows(t))))
+        .collect();
     let asm = if m.rows(0x20) > 0 {
         json!({
             "name": m.string(m.get(0x20, 1, 7)), "version": version(m, 0x20, 1, 1), "culture": m.string(m.get(0x20, 1, 8)),
@@ -171,14 +230,26 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
     let refs: Vec<Value> = (1..=m.rows(0x23))
         .map(|r| json!({ "name": m.string(m.get(0x23, r, 6)), "version": version(m, 0x23, r, 0), "culture": m.string(m.get(0x23, r, 7)), "public_key_token": pkt(m.blob(m.get(0x23, r, 5))) }))
         .collect();
-    let modrefs: Vec<String> = (1..=m.rows(0x1a)).map(|r| m.string(m.get(0x1a, r, 0))).collect();
+    let modrefs: Vec<String> = (1..=m.rows(0x1a))
+        .map(|r| m.string(m.get(0x1a, r, 0)))
+        .collect();
     // P/Invoke
     let mut pinv = Vec::new();
     for r in 1..=m.rows(0x1c) {
         let flags = m.get(0x1c, r, 0);
-        let (ft, frow) = Coded::MemberForwarded.decode(m.get(0x1c, r, 1)).unwrap_or((0, 0));
-        let method = if ft == 0x06 { m.string(m.get(0x06, frow, 3)) } else { String::new() };
-        let owner = if ft == 0x06 { owner_of_method(m, frow) } else { None };
+        let (ft, frow) = Coded::MemberForwarded
+            .decode(m.get(0x1c, r, 1))
+            .unwrap_or((0, 0));
+        let method = if ft == 0x06 {
+            m.string(m.get(0x06, frow, 3))
+        } else {
+            String::new()
+        };
+        let owner = if ft == 0x06 {
+            owner_of_method(m, frow)
+        } else {
+            None
+        };
         let module = m.string(m.get(0x1a, m.get(0x1c, r, 3), 0));
         let charset = match flags & 6 {
             2 => "Ansi",
@@ -238,7 +309,10 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
             _ => continue,
         };
         // Solo atributos del ensamblado (Parent = Assembly).
-        if matches!(Coded::HasCustomAttribute.decode(m.get(0x0c, r, 0)), Some((0x20, _))) {
+        if matches!(
+            Coded::HasCustomAttribute.decode(m.get(0x0c, r, 0)),
+            Some((0x20, _))
+        ) {
             if let Some(s) = sig::attr_strings(m.blob(m.get(0x0c, r, 2))).first() {
                 attrs.insert(key.into(), json!(s));
             }
@@ -255,7 +329,11 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
     for t in 1..=ntypes {
         let flags = m.get(0x02, t, 0);
         let name = m.string(m.get(0x02, t, 1));
-        if name.chars().any(|c| c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c) || ('\u{2000}'..='\u{206f}').contains(&c)) {
+        if name.chars().any(|c| {
+            c.is_control()
+                || ('\u{e000}'..='\u{f8ff}').contains(&c)
+                || ('\u{2000}'..='\u{206f}').contains(&c)
+        }) {
             weird_names += 1;
         }
         let ext = sig::coded_type(m, m.get(0x02, t, 3));
@@ -292,7 +370,13 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
             let mf = m.get(0x06, mr, 2);
             let mname = m.string(m.get(0x06, mr, 3));
             let mut fl = Vec::new();
-            for (bit, n) in [(0x10, "static"), (0x40, "virtual"), (0x400, "abstract"), (0x2000, "pinvoke"), (0x0800, "specialname")] {
+            for (bit, n) in [
+                (0x10, "static"),
+                (0x40, "virtual"),
+                (0x400, "abstract"),
+                (0x2000, "pinvoke"),
+                (0x0800, "specialname"),
+            ] {
                 if mf & bit != 0 {
                     fl.push(n);
                 }
@@ -322,7 +406,10 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
         }
     }
     if methods.len() >= max_methods && (m.rows(0x06) as usize) > max_methods {
-        limits.push(format!("se listan {max_methods} de {} métodos", m.rows(0x06)));
+        limits.push(format!(
+            "se listan {max_methods} de {} métodos",
+            m.rows(0x06)
+        ));
     }
     let resources: Vec<Value> = (1..=m.rows(0x28))
         .map(|r| {
@@ -330,7 +417,11 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
             json!({ "name": m.string(m.get(0x28, r, 2)), "offset": m.get(0x28, r, 0), "public": m.get(0x28, r, 1) & 7 == 1, "embedded": imp == 0 })
         })
         .collect();
-    let user_strings: Vec<String> = m.all_user_strings(2000).into_iter().map(|(_, s)| s).collect();
+    let user_strings: Vec<String> = m
+        .all_user_strings(2000)
+        .into_iter()
+        .map(|(_, s)| s)
+        .collect();
     let il_only = img.clr_flags & 1 != 0;
     let mixed = !il_only;
     let r2r = img.managed_native_header.0 != 0;
@@ -343,10 +434,21 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
         }
     }
     if weird_names > ntypes as usize / 4 && ntypes > 8 {
-        obf.push(format!("{weird_names} tipos con nombres no imprimibles/unicode"));
+        obf.push(format!(
+            "{weird_names} tipos con nombres no imprimibles/unicode"
+        ));
     }
-    let ep = if img.entry_token != 0 && img.clr_flags & 0x10 == 0 { Some(token_label(m, img.entry_token)) } else { None };
-    if m.streams.iter().filter(|s| s.0 == "#~" || s.0 == "#Strings" || s.0 == "#US" || s.0 == "#Blob").count() > 4 {
+    let ep = if img.entry_token != 0 && img.clr_flags & 0x10 == 0 {
+        Some(token_label(m, img.entry_token))
+    } else {
+        None
+    };
+    if m.streams
+        .iter()
+        .filter(|s| s.0 == "#~" || s.0 == "#Strings" || s.0 == "#US" || s.0 == "#Blob")
+        .count()
+        > 4
+    {
         obf.push("streams de metadatos duplicados".into());
     }
     if mixed {
@@ -357,7 +459,10 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
         });
     }
     if r2r {
-        limits.push("ReadyToRun: además de IL contiene código nativo precompilado (no se desensambla aquí)".into());
+        limits.push(
+            "ReadyToRun: además de IL contiene código nativo precompilado (no se desensambla aquí)"
+                .into(),
+        );
     }
     let v = json!({
         "runtime_version": m.version, "clr_runtime": format!("{}.{}", img.runtime.0, img.runtime.1),
@@ -374,7 +479,11 @@ pub fn describe(img: &Image<'_>, max_methods: usize) -> (Value, Vec<String>) {
 fn token_label(m: &Metadata<'_>, tok: u32) -> String {
     let row = tok & 0x00ff_ffff;
     if tok >> 24 == 0x06 {
-        format!("{}::{}", owner_of_method(m, row).unwrap_or_default(), m.string(m.get(0x06, row, 3)))
+        format!(
+            "{}::{}",
+            owner_of_method(m, row).unwrap_or_default(),
+            m.string(m.get(0x06, row, 3))
+        )
     } else {
         format!("{tok:#010x}")
     }
@@ -385,13 +494,21 @@ pub fn find_methods(img: &Image<'_>, q: &str) -> Vec<u32> {
     let m = &img.md;
     if let Some(h) = q.strip_prefix("0x") {
         if let Ok(t) = u32::from_str_radix(h, 16) {
-            return if t >> 24 == 6 && (t & 0xff_ffff) <= m.rows(0x06) { vec![t & 0xff_ffff] } else { vec![] };
+            return if t >> 24 == 6 && (t & 0xff_ffff) <= m.rows(0x06) {
+                vec![t & 0xff_ffff]
+            } else {
+                vec![]
+            };
         }
     }
     let (ty, name) = q.rsplit_once("::").map_or((None, q), |(t, n)| (Some(t), n));
     (1..=m.rows(0x06))
         .filter(|&r| m.string(m.get(0x06, r, 3)) == name)
-        .filter(|&r| ty.is_none_or(|t| owner_of_method(m, r).is_some_and(|o| o == t || o.ends_with(&format!(".{t}")))))
+        .filter(|&r| {
+            ty.is_none_or(|t| {
+                owner_of_method(m, r).is_some_and(|o| o == t || o.ends_with(&format!(".{t}")))
+            })
+        })
         .take(64)
         .collect()
 }
@@ -404,12 +521,32 @@ pub fn method_il(img: &Image<'_>, row: u32, max_ins: usize) -> Result<Value, Str
     let owner = owner_of_method(m, row).unwrap_or_default();
     let sigs = sig::method_sig(m, m.blob(m.get(0x06, row, 4)), &format!("{owner}::{name}"));
     if rva == 0 {
-        return Ok(json!({ "token": format!("{:#010x}", 0x0600_0000 | row), "signature": sigs, "body": null, "note": "sin cuerpo IL (abstracto, extern, P/Invoke o runtime)" }));
+        return Ok(
+            json!({ "token": format!("{:#010x}", 0x0600_0000 | row), "signature": sigs, "body": null, "note": "sin cuerpo IL (abstracto, extern, P/Invoke o runtime)" }),
+        );
     }
-    let off = img.rva_to_off(rva).ok_or("RVA del cuerpo fuera de las secciones")?;
-    let body = cil::disassemble(m, &img.bytes[off..], max_ins).ok_or("cabecera de cuerpo IL inválida (¿cifrado/ofuscado?)")?;
-    let calls: Vec<String> = body.instructions.iter().filter(|i| matches!(i.opcode.as_str(), "call" | "callvirt" | "newobj" | "ldftn" | "jmp")).filter_map(|i| i.target.clone()).collect();
-    let strings: Vec<String> = body.instructions.iter().filter(|i| i.opcode == "ldstr").filter_map(|i| i.target.clone()).collect();
+    let off = img
+        .rva_to_off(rva)
+        .ok_or("RVA del cuerpo fuera de las secciones")?;
+    let body = cil::disassemble(m, &img.bytes[off..], max_ins)
+        .ok_or("cabecera de cuerpo IL inválida (¿cifrado/ofuscado?)")?;
+    let calls: Vec<String> = body
+        .instructions
+        .iter()
+        .filter(|i| {
+            matches!(
+                i.opcode.as_str(),
+                "call" | "callvirt" | "newobj" | "ldftn" | "jmp"
+            )
+        })
+        .filter_map(|i| i.target.clone())
+        .collect();
+    let strings: Vec<String> = body
+        .instructions
+        .iter()
+        .filter(|i| i.opcode == "ldstr")
+        .filter_map(|i| i.target.clone())
+        .collect();
     Ok(json!({
         "token": format!("{:#010x}", 0x0600_0000 | row), "signature": sigs, "rva": format!("{rva:#x}"), "file_offset": off,
         "text": cil::render(&body), "calls": calls, "strings": strings, "body": body,
@@ -422,9 +559,17 @@ pub fn call_edges(img: &Image<'_>, max_methods: usize) -> Vec<(String, String)> 
     let mut out = Vec::new();
     for r in 1..=m.rows(0x06).min(max_methods as u32) {
         let rva = m.get(0x06, r, 0);
-        let Some(off) = (rva != 0).then(|| img.rva_to_off(rva)).flatten() else { continue };
-        let Some(b) = cil::disassemble(m, &img.bytes[off..], 20_000) else { continue };
-        let from = format!("{}::{}", owner_of_method(m, r).unwrap_or_default(), m.string(m.get(0x06, r, 3)));
+        let Some(off) = (rva != 0).then(|| img.rva_to_off(rva)).flatten() else {
+            continue;
+        };
+        let Some(b) = cil::disassemble(m, &img.bytes[off..], 20_000) else {
+            continue;
+        };
+        let from = format!(
+            "{}::{}",
+            owner_of_method(m, r).unwrap_or_default(),
+            m.string(m.get(0x06, r, 3))
+        );
         for i in b.instructions {
             if matches!(i.opcode.as_str(), "call" | "callvirt" | "newobj") {
                 if let Some(t) = i.target {
@@ -447,19 +592,34 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     for l in limits {
         rep = rep.limit("dotnet", l);
     }
-    rep = rep.loc(Location::at_offset(img.md_offset as u64).fact(format!("metadatos {}", img.md.version)));
+    rep = rep.loc(
+        Location::at_offset(img.md_offset as u64).fact(format!("metadatos {}", img.md.version)),
+    );
     for p in v["pinvoke"].as_array().into_iter().flatten().take(200) {
-        rep = rep.loc(Location::file(p["module"].as_str().unwrap_or("?")).function(p["method"].as_str().unwrap_or("?")).fact(format!("P/Invoke {}", p["entry_point"].as_str().unwrap_or(""))));
+        rep = rep.loc(
+            Location::file(p["module"].as_str().unwrap_or("?"))
+                .function(p["method"].as_str().unwrap_or("?"))
+                .fact(format!(
+                    "P/Invoke {}",
+                    p["entry_point"].as_str().unwrap_or("")
+                )),
+        );
     }
     let name = v["assembly"]["name"].as_str().unwrap_or("?").to_string();
     rep.summary = format!(
-        "ensamblado .NET {name} {} ({}): {} tipos, {} métodos, {} P/Invoke{}",
+        "ensamblado .NET {name} {} — {}: {} tipos, {} métodos, {} P/Invoke{}",
         v["assembly"]["version"].as_str().unwrap_or(""),
-        v["attributes"]["target_framework"].as_str().unwrap_or(&img.md.version),
+        v["attributes"]["target_framework"]
+            .as_str()
+            .unwrap_or(&img.md.version),
         img.md.rows(0x02),
         img.md.rows(0x06),
         img.md.rows(0x1c),
-        if v["mixed_mode"] == json!(true) { ", mixto" } else { "" }
+        if v["mixed_mode"] == json!(true) {
+            ", mixto"
+        } else {
+            ""
+        }
     );
     rep.coverage = Coverage::complete(u64::from(img.md.rows(0x06)));
     rep.data = v;
@@ -468,7 +628,17 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
 
 pub fn kinds() -> Vec<Kind> {
     vec![
-        Kind { id: "dotnet", title: ".NET assembly (metadata, CIL, P/Invoke)", inspect, sniff },
-        Kind { id: "dotnet_bundle", title: ".NET single-file bundle", inspect: bundle::inspect, sniff: bundle::sniff },
+        Kind {
+            id: "dotnet",
+            title: ".NET assembly (metadata, CIL, P/Invoke)",
+            inspect,
+            sniff,
+        },
+        Kind {
+            id: "dotnet_bundle",
+            title: ".NET single-file bundle",
+            inspect: bundle::inspect,
+            sniff: bundle::sniff,
+        },
     ]
 }

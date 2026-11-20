@@ -52,13 +52,27 @@ pub struct Input {
 impl Input {
     pub fn from_path(p: &Path) -> Result<Input, String> {
         let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
-        Ok(Input { name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), path: Some(p.to_path_buf()), bytes })
+        Ok(Input {
+            name: p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            path: Some(p.to_path_buf()),
+            bytes,
+        })
     }
     pub fn from_bytes(name: &str, bytes: Vec<u8>) -> Input {
-        Input { name: name.into(), path: None, bytes }
+        Input {
+            name: name.into(),
+            path: None,
+            bytes,
+        }
     }
     pub fn ext(&self) -> String {
-        self.name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
+        self.name
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .unwrap_or_default()
     }
 }
 
@@ -76,7 +90,14 @@ pub struct Report {
 
 impl Report {
     pub fn new(kind: &str, summary: impl Into<String>, data: Value) -> Self {
-        Report { kind: kind.into(), summary: summary.into(), data, locations: vec![], limitations: vec![], coverage: Coverage::complete(1) }
+        Report {
+            kind: kind.into(),
+            summary: summary.into(),
+            data,
+            locations: vec![],
+            limitations: vec![],
+            coverage: Coverage::complete(1),
+        }
     }
     pub fn limit(mut self, code: &str, msg: impl Into<String>) -> Self {
         self.limitations.push(Limitation::new(code, msg));
@@ -104,32 +125,162 @@ pub struct Kind {
 /// Todos los formatos, del más específico al más genérico.
 pub fn kinds() -> Vec<Kind> {
     vec![
-        Kind { id: "flutter_apk", title: "Flutter APK (Dart snapshot, engine)", inspect: flutter::inspect, sniff: flutter::sniff },
-        Kind { id: "android_resources", title: "Android resources (manifest, strings, locales)", inspect: axml::inspect, sniff: axml::sniff },
-        Kind { id: "apk_signature", title: "APK signatures (v1/v2/v3/v3.1)", inspect: apksig::inspect, sniff: apksig::sniff },
-        Kind { id: "nuget", title: "NuGet package (.nupkg)", inspect: nuget::inspect, sniff: nuget::sniff },
-        Kind { id: "gguf", title: "GGUF model", inspect: model::inspect_gguf, sniff: model::sniff_gguf },
-        Kind { id: "safetensors", title: "safetensors model", inspect: model::inspect_safetensors, sniff: model::sniff_safetensors },
-        Kind { id: "il2cpp_metadata", title: "Unity IL2CPP global-metadata.dat", inspect: il2cpp::inspect, sniff: il2cpp::sniff },
-        Kind { id: "godot_pck", title: "Godot PCK", inspect: godot::inspect, sniff: godot::sniff },
-        Kind { id: "lnk", title: "Windows shortcut (.lnk)", inspect: lnk::inspect, sniff: lnk::sniff },
-        Kind { id: "ips_crash", title: "Apple IPS crash report", inspect: ips::inspect, sniff: ips::sniff },
-        Kind { id: "beam", title: "Erlang BEAM", inspect: beam::inspect, sniff: beam::sniff },
-        Kind { id: "wasm", title: "WebAssembly module", inspect: wasm::inspect, sniff: wasm::sniff },
-        Kind { id: "sqlite", title: "SQLite database", inspect: sqlite::inspect, sniff: sqlite::sniff },
-        Kind { id: "evm", title: "EVM bytecode", inspect: evm::inspect, sniff: evm::sniff },
-        Kind { id: "pyinstaller", title: "PyInstaller CArchive", inspect: pyinstaller::inspect, sniff: pyinstaller::sniff },
-        Kind { id: "deno", title: "Deno compile binary", inspect: deno::inspect, sniff: deno::sniff },
-        Kind { id: "gpu", title: "GPU code object (CUDA / HIP)", inspect: gpu::inspect, sniff: gpu::sniff },
-        Kind { id: "kernel_module", title: "Linux kernel module (.ko)", inspect: kmod::inspect, sniff: kmod::sniff },
-        Kind { id: "go_binary", title: "Go binary (buildinfo)", inspect: golang::inspect, sniff: golang::sniff },
-        Kind { id: "rust_binary", title: "Rust binary (cargo-auditable)", inspect: rustbin::inspect, sniff: rustbin::sniff },
-        Kind { id: "pe_certificates", title: "PE Authenticode certificates", inspect: pecert::inspect, sniff: pecert::sniff },
-        Kind { id: "pe_imports", title: "PE imports + imphash", inspect: peimports::inspect, sniff: peimports::sniff },
-        Kind { id: "dwarf_units", title: "DWARF compile units", inspect: dwarf::inspect, sniff: dwarf::sniff },
-        Kind { id: "elf_dependencies", title: "ELF dependencies", inspect: elfdeps::inspect, sniff: elfdeps::sniff },
-        Kind { id: "elf_notes", title: "ELF notes", inspect: elfnotes::inspect, sniff: elfnotes::sniff },
-        Kind { id: "binary_hardening", title: "Binary hardening (ELF/PE/Mach-O)", inspect: hardening::inspect, sniff: hardening::sniff },
+        Kind {
+            id: "flutter_apk",
+            title: "Flutter APK (Dart snapshot, engine)",
+            inspect: flutter::inspect,
+            sniff: flutter::sniff,
+        },
+        Kind {
+            id: "android_resources",
+            title: "Android resources (manifest, strings, locales)",
+            inspect: axml::inspect,
+            sniff: axml::sniff,
+        },
+        Kind {
+            id: "apk_signature",
+            title: "APK signatures (v1/v2/v3/v3.1)",
+            inspect: apksig::inspect,
+            sniff: apksig::sniff,
+        },
+        Kind {
+            id: "nuget",
+            title: "NuGet package (.nupkg)",
+            inspect: nuget::inspect,
+            sniff: nuget::sniff,
+        },
+        Kind {
+            id: "gguf",
+            title: "GGUF model",
+            inspect: model::inspect_gguf,
+            sniff: model::sniff_gguf,
+        },
+        Kind {
+            id: "safetensors",
+            title: "safetensors model",
+            inspect: model::inspect_safetensors,
+            sniff: model::sniff_safetensors,
+        },
+        Kind {
+            id: "il2cpp_metadata",
+            title: "Unity IL2CPP global-metadata.dat",
+            inspect: il2cpp::inspect,
+            sniff: il2cpp::sniff,
+        },
+        Kind {
+            id: "godot_pck",
+            title: "Godot PCK",
+            inspect: godot::inspect,
+            sniff: godot::sniff,
+        },
+        Kind {
+            id: "lnk",
+            title: "Windows shortcut (.lnk)",
+            inspect: lnk::inspect,
+            sniff: lnk::sniff,
+        },
+        Kind {
+            id: "ips_crash",
+            title: "Apple IPS crash report",
+            inspect: ips::inspect,
+            sniff: ips::sniff,
+        },
+        Kind {
+            id: "beam",
+            title: "Erlang BEAM",
+            inspect: beam::inspect,
+            sniff: beam::sniff,
+        },
+        Kind {
+            id: "wasm",
+            title: "WebAssembly module",
+            inspect: wasm::inspect,
+            sniff: wasm::sniff,
+        },
+        Kind {
+            id: "sqlite",
+            title: "SQLite database",
+            inspect: sqlite::inspect,
+            sniff: sqlite::sniff,
+        },
+        Kind {
+            id: "evm",
+            title: "EVM bytecode",
+            inspect: evm::inspect,
+            sniff: evm::sniff,
+        },
+        Kind {
+            id: "pyinstaller",
+            title: "PyInstaller CArchive",
+            inspect: pyinstaller::inspect,
+            sniff: pyinstaller::sniff,
+        },
+        Kind {
+            id: "deno",
+            title: "Deno compile binary",
+            inspect: deno::inspect,
+            sniff: deno::sniff,
+        },
+        Kind {
+            id: "gpu",
+            title: "GPU code object (CUDA / HIP)",
+            inspect: gpu::inspect,
+            sniff: gpu::sniff,
+        },
+        Kind {
+            id: "kernel_module",
+            title: "Linux kernel module (.ko)",
+            inspect: kmod::inspect,
+            sniff: kmod::sniff,
+        },
+        Kind {
+            id: "go_binary",
+            title: "Go binary (buildinfo)",
+            inspect: golang::inspect,
+            sniff: golang::sniff,
+        },
+        Kind {
+            id: "rust_binary",
+            title: "Rust binary (cargo-auditable)",
+            inspect: rustbin::inspect,
+            sniff: rustbin::sniff,
+        },
+        Kind {
+            id: "pe_certificates",
+            title: "PE Authenticode certificates",
+            inspect: pecert::inspect,
+            sniff: pecert::sniff,
+        },
+        Kind {
+            id: "pe_imports",
+            title: "PE imports + imphash",
+            inspect: peimports::inspect,
+            sniff: peimports::sniff,
+        },
+        Kind {
+            id: "dwarf_units",
+            title: "DWARF compile units",
+            inspect: dwarf::inspect,
+            sniff: dwarf::sniff,
+        },
+        Kind {
+            id: "elf_dependencies",
+            title: "ELF dependencies",
+            inspect: elfdeps::inspect,
+            sniff: elfdeps::sniff,
+        },
+        Kind {
+            id: "elf_notes",
+            title: "ELF notes",
+            inspect: elfnotes::inspect,
+            sniff: elfnotes::sniff,
+        },
+        Kind {
+            id: "binary_hardening",
+            title: "Binary hardening (ELF/PE/Mach-O)",
+            inspect: hardening::inspect,
+            sniff: hardening::sniff,
+        },
     ]
 }
 
@@ -142,8 +293,16 @@ pub fn detect(inp: &Input) -> Option<&'static str> {
 pub fn inspect(inp: &Input, kind: Option<&str>) -> Result<Report, String> {
     let ks = kinds();
     let k = match kind {
-        Some(id) => ks.iter().find(|k| k.id == id).ok_or_else(|| format!("formato desconocido: {id} (disponibles: {})", ks.iter().map(|k| k.id).collect::<Vec<_>>().join(", ")))?,
-        None => ks.iter().find(|k| (k.sniff)(inp)).ok_or("formato no reconocido")?,
+        Some(id) => ks.iter().find(|k| k.id == id).ok_or_else(|| {
+            format!(
+                "formato desconocido: {id} (disponibles: {})",
+                ks.iter().map(|k| k.id).collect::<Vec<_>>().join(", ")
+            )
+        })?,
+        None => ks
+            .iter()
+            .find(|k| (k.sniff)(inp))
+            .ok_or("formato no reconocido")?,
     };
     (k.inspect)(inp)
 }
@@ -152,5 +311,8 @@ pub fn inspect(inp: &Input, kind: Option<&str>) -> Result<Report, String> {
 pub fn is_native(b: &[u8]) -> bool {
     b.starts_with(b"\x7fELF")
         || b.starts_with(b"MZ")
-        || matches!(b.get(..4), Some([0xcf, 0xfa, 0xed, 0xfe] | [0xce, 0xfa, 0xed, 0xfe] | [0xca, 0xfe, 0xba, 0xbe]))
+        || matches!(
+            b.get(..4),
+            Some([0xcf, 0xfa, 0xed, 0xfe] | [0xce, 0xfa, 0xed, 0xfe] | [0xca, 0xfe, 0xba, 0xbe])
+        )
 }

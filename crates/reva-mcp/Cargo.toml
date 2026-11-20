@@ -3,3 +3,22 @@ name = "reva-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Servidor MCP de Reva (stdio y HTTP): herramientas con contrato de evidencias, sesiones, ledger y prompts"
+
+[dependencies]
+reva-core = { workspace = true }
+reva-engine = { workspace = true }
+reva-analysis = { workspace = true }
+reva-db = { workspace = true }
+reva-insight = { workspace = true }
+reva-inspect = { workspace = true }
+reva-artifacts = { workspace = true }
+reva-dotnet = { workspace = true }
+reva-android = { workspace = true }
+reva-firmware = { workspace = true }
+reva-capture = { workspace = true }
+reva-web = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

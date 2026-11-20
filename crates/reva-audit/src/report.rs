@@ -98,13 +98,23 @@ fn md_table(t: &Table, w: &mut dyn Write) -> io::Result<()> {
         )?;
     }
     if t.rows.len() > 300 {
-        writeln!(w, "\n_… {} {}_", t.rows.len() - 300, tr("filas más (ver JSON)", "more rows (see JSON)"))?;
+        writeln!(
+            w,
+            "\n_… {} {}_",
+            t.rows.len() - 300,
+            tr("filas más (ver JSON)", "more rows (see JSON)")
+        )?;
     }
     Ok(())
 }
 
 fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
-    writeln!(w, "# {} · {}\n", tr("Informe de análisis", "Analysis report"), r.file)?;
+    writeln!(
+        w,
+        "# {} · {}\n",
+        tr("Informe de análisis", "Analysis report"),
+        r.file
+    )?;
     writeln!(
         w,
         "{} · {} · {} · {} {} · {:.0} ms\n",
@@ -122,11 +132,18 @@ fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
     writeln!(
         w,
         "\n## {}: **{:.1}/10**\n",
-        tr("Puntuación de dificultad de análisis", "Analysis difficulty score"),
+        tr(
+            "Puntuación de dificultad de análisis",
+            "Analysis difficulty score"
+        ),
         r.score.value
     )?;
     if r.score.reasons.is_empty() {
-        writeln!(w, "{}", tr("Sin protecciones relevantes.", "No relevant protections."))?;
+        writeln!(
+            w,
+            "{}",
+            tr("Sin protecciones relevantes.", "No relevant protections.")
+        )?;
     }
     for (why, pts) in &r.score.reasons {
         writeln!(w, "- +{pts:.1} {why}")?;
@@ -186,7 +203,11 @@ fn markdown(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
                 }
             }
             if let Some(u) = &f.undo {
-                writeln!(w, "\n> **{}:** {u}", tr("Cómo deshacerlo / rodearlo", "How to undo / bypass it"))?;
+                writeln!(
+                    w,
+                    "\n> **{}:** {u}",
+                    tr("Cómo deshacerlo / rodearlo", "How to undo / bypass it")
+                )?;
             }
         }
         for t in &s.tables {
@@ -203,9 +224,17 @@ fn txt(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
         w,
         "{} · {} ({} · {}) · {:.0} ms",
         tr("INFORME", "REPORT"),
-        r.file, r.arch, r.file_type, r.total_ms
+        r.file,
+        r.arch,
+        r.file_type,
+        r.total_ms
     )?;
-    writeln!(w, "{}: {:.1}/10", tr("Dificultad de análisis", "Analysis difficulty"), r.score.value)?;
+    writeln!(
+        w,
+        "{}: {:.1}/10",
+        tr("Dificultad de análisis", "Analysis difficulty"),
+        r.score.value
+    )?;
     for s in &r.summary {
         writeln!(w, "  • {s}")?;
     }
@@ -308,7 +337,18 @@ fn html_table(t: &Table, w: &mut dyn Write) -> io::Result<()> {
 
 fn html(r: &AuditReport, w: &mut dyn Write) -> io::Result<()> {
     writeln!(w, "<!DOCTYPE html><html lang=\"{}\"><head><meta charset=\"utf-8\"><title>{} · {}</title><style>{CSS}</style></head><body><main>", reva_core::i18n::current().code(), tr("Informe", "Report"), esc(&r.file))?;
-    writeln!(w, "<h1>{} · {}</h1><div class=\"meta\">{} · {} · {} · {} {} · {:.0} ms</div>", tr("Informe de análisis", "Analysis report"), esc(&r.file), esc(&r.tool), esc(&r.arch), esc(&r.file_type), r.findings().count(), tr("hallazgos", "findings"), r.total_ms)?;
+    writeln!(
+        w,
+        "<h1>{} · {}</h1><div class=\"meta\">{} · {} · {} · {} {} · {:.0} ms</div>",
+        tr("Informe de análisis", "Analysis report"),
+        esc(&r.file),
+        esc(&r.tool),
+        esc(&r.arch),
+        esc(&r.file_type),
+        r.findings().count(),
+        tr("hallazgos", "findings"),
+        r.total_ms
+    )?;
     writeln!(w, "<div class=\"score\"><div class=\"big\">{:.1}<span class=\"meta\">/10</span></div><div><b>{}</b><div class=\"meta\">{}</div></div></div>", r.score.value, tr("Dificultad de análisis", "Analysis difficulty"), esc(&if r.score.reasons.is_empty() { tr("Sin protecciones relevantes", "No relevant protections").to_string() } else { r.score.reasons.iter().map(|(w, p)| format!("+{p:.1} {w}")).collect::<Vec<_>>().join(" · ") }))?;
     writeln!(
         w,
