@@ -39,27 +39,31 @@ pub struct Server {
     pub db: Option<Arc<reva_db::Db>>,
     pub lang: Lang,
     counter: u64,
+    /// Capturas de proceso guardadas (`save_as`) para compararlas.
+    pub captures: BTreeMap<String, Value>,
+    /// Permite herramientas que ejecutan programas (stdio: sí; HTTP: solo con --allow-exec).
+    pub allow_exec: bool,
 }
 
 /// Lo que devuelve una herramienta nueva antes de convertirse en evidencia.
-struct Reply {
-    summary: String,
-    out: Outcome,
-    raw: Option<Value>,
-    session: Option<String>,
+pub(crate) struct Reply {
+    pub(crate) summary: String,
+    pub(crate) out: Outcome,
+    pub(crate) raw: Option<Value>,
+    pub(crate) session: Option<String>,
 }
 
-fn arg_str<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
+pub(crate) fn arg_str<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
     a.get(k).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
-fn arg_u(a: &Value, k: &str, d: usize) -> usize {
+pub(crate) fn arg_u(a: &Value, k: &str, d: usize) -> usize {
     a.get(k).and_then(Value::as_u64).map_or(d, |x| x as usize)
 }
-fn arg_b(a: &Value, k: &str, d: bool) -> bool {
+pub(crate) fn arg_b(a: &Value, k: &str, d: bool) -> bool {
     a.get(k).and_then(Value::as_bool).unwrap_or(d)
 }
 
-fn outcome(result: Value, coverage: Coverage) -> Outcome {
+pub(crate) fn outcome(result: Value, coverage: Coverage) -> Outcome {
     Outcome {
         result,
         coverage,
@@ -69,7 +73,7 @@ fn outcome(result: Value, coverage: Coverage) -> Outcome {
     }
 }
 
-fn report_outcome(r: &Report) -> Outcome {
+pub(crate) fn report_outcome(r: &Report) -> Outcome {
     Outcome {
         result: json!({ "kind": r.kind, "summary": r.summary, "data": r.data }),
         coverage: r.coverage.clone(),
@@ -96,6 +100,8 @@ impl Server {
             db: Session::default_db(),
             lang,
             counter: 0,
+            captures: BTreeMap::new(),
+            allow_exec: true,
         }
     }
 
@@ -106,7 +112,12 @@ impl Server {
         arch: Option<&str>,
         kind: Option<&str>,
     ) -> Result<String, String> {
-        let native_kind = kind.is_none_or(|k| k == "native");
+        // volcados ELF (ET_CORE) y ejecutables DOS sin PE van como artefactos
+        let not_native = path.is_file()
+            && std::fs::read(path).is_ok_and(|b| {
+                (b.starts_with(b"\x7fELF") || b.starts_with(b"MZ")) && !reva_artifacts::is_native(&b)
+            });
+        let native_kind = kind.is_none_or(|k| k == "native") && !not_native;
         let mut native_err = None;
         let target = if path.is_file() && native_kind {
             match Session::open_persistent(path, arch, self.db.clone()) {
@@ -167,7 +178,7 @@ impl Server {
         Ok(id)
     }
 
-    fn sid(&self, a: &Value, key: &str) -> Result<String, String> {
+    pub(crate) fn sid(&self, a: &Value, key: &str) -> Result<String, String> {
         match arg_str(a, key) {
             Some(s) if self.targets.contains_key(s) => Ok(s.to_string()),
             Some(s) => Err(format!(
@@ -350,6 +361,7 @@ impl Server {
             }
         }
         t.extend(catalog::listing(self.lang == Lang::En));
+        apply_schema_profiles(&mut t);
         json!(t)
     }
 
@@ -502,6 +514,9 @@ impl Server {
                 raw: None,
                 session: sid,
             });
+        }
+        if let Some(r) = crate::extra::dispatch(self, name, a) {
+            return r;
         }
         Ok(match name {
             "reva_open_binary" => {
@@ -717,7 +732,7 @@ impl Server {
                         reva_inspect::kinds().len()
                     ),
                     out: outcome(
-                        json!({ "version": env!("CARGO_PKG_VERSION"), "language": self.lang.code(), "native_formats": ["Mach-O (fat, dylib)", "ELF", "PE"], "native_archs": ["arm64", "arm64e", "x86_64", "x86"], "artifact_formats": reva_inspect::catalog(), "tools": tools, "prompts": prompts::list(self.lang == Lang::En), "external_tools": ext, "providers": reva_insight::providers::list() }),
+                        json!({ "version": env!("CARGO_PKG_VERSION"), "language": self.lang.code(), "native_formats": ["Mach-O (fat, dylib)", "ELF", "PE"], "native_archs": ["arm64", "arm64e", "x86_64", "x86"], "artifact_formats": reva_inspect::catalog(), "tools": tools, "prompts": prompts::list(self.lang == Lang::En), "external_tools": ext, "providers": reva_insight::providers::list(), "managed_tools": reva_backends::registry::list(), "live": reva_live::status(), "mcp_bridges": reva_backends::mcpclient::bridges().into_iter().map(|(n, u)| json!({ "bridge": n, "url": u })).collect::<Vec<_>>(), "exec_enabled": self.allow_exec }),
                         Coverage::complete(n),
                     ),
                     raw: None,
@@ -975,6 +990,74 @@ impl Server {
                 }
             }
         })
+    }
+}
+
+/// Esquema de salida (evidencia o error) según REVA_MCP_OUTPUT_SCHEMA_PROFILE
+/// (`compact` ≤ 4096 bytes, `full`, u `off` por defecto) y esquemas de entrada
+/// compactos con REVA_MCP_INPUT_SCHEMA=compact (sin descripciones).
+pub fn output_schema(profile: &str) -> Option<Value> {
+    match profile {
+        "compact" => Some(json!({
+            "type": "object",
+            "properties": {
+                "evidence_id": { "type": "string" }, "schema": { "type": "string" }, "operation": { "type": "string" },
+                "normalized_result": {}, "raw_result": {}, "analysis_profile": { "type": "object" },
+                "coverage": { "type": "object", "properties": { "status": { "type": "string", "enum": ["complete", "partial", "unknown"] }, "next_offset": { "type": "integer" }, "exhausted": { "type": "boolean" } } },
+                "locations": { "type": "array" }, "limitations": { "type": "array" }, "relationship_coverage": { "type": "object" },
+                "parent_evidence_id": { "type": "string" }, "error": { "type": "object" }
+            }
+        })),
+        "full" => Some(json!({
+            "type": "object",
+            "description": "Evidencia reva.evidence/1 (o un error tipado en `error`)",
+            "properties": {
+                "evidence_id": { "type": "string", "description": "ev_ + SHA-256 del JSON canónico" },
+                "schema": { "type": "string", "const": "reva.evidence/1" },
+                "operation": { "type": "string" },
+                "normalized_result": { "description": "Resultado de la herramienta" },
+                "raw_result": {},
+                "analysis_profile": { "type": "object", "properties": { "target": { "type": "string" }, "sha256": { "type": "string" }, "arch": { "type": "string" }, "engine": { "type": "string" } } },
+                "coverage": { "type": "object", "properties": { "status": { "type": "string", "enum": ["complete", "partial", "unknown"] }, "examined": { "type": "integer" }, "total": { "type": "integer" }, "next_offset": { "type": "integer" }, "exhausted": { "type": "boolean" }, "note": { "type": "string" } }, "required": ["status", "exhausted"] },
+                "locations": { "type": "array", "items": { "type": "object", "properties": { "address": { "type": "string" }, "function": { "type": "string" }, "path": { "type": "string" }, "offset": { "type": "integer" }, "fact": { "type": "string" }, "kind": { "type": "string", "enum": ["observed", "inferred"] } } } },
+                "limitations": { "type": "array", "items": { "type": "object", "properties": { "code": { "type": "string" }, "message": { "type": "string" } } } },
+                "relationship_coverage": { "type": "object" },
+                "claims": { "type": "array" },
+                "parent_evidence_id": { "type": "string" },
+                "error": { "type": "object", "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "remediation": { "type": "object" } } }
+            }
+        })),
+        _ => None,
+    }
+}
+
+fn strip_descriptions(v: &mut Value) {
+    match v {
+        Value::Object(m) => {
+            m.remove("description");
+            m.remove("default");
+            for x in m.values_mut() {
+                strip_descriptions(x);
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(strip_descriptions),
+        _ => {}
+    }
+}
+
+fn apply_schema_profiles(tools: &mut [Value]) {
+    let out = std::env::var("REVA_MCP_OUTPUT_SCHEMA_PROFILE").unwrap_or_default();
+    let compact_in = std::env::var("REVA_MCP_INPUT_SCHEMA").is_ok_and(|v| v == "compact");
+    let schema = output_schema(out.as_str());
+    for t in tools.iter_mut() {
+        if let Some(s) = &schema {
+            t["outputSchema"] = s.clone();
+        }
+        if compact_in {
+            if let Some(p) = t.get_mut("inputSchema").and_then(|i| i.get_mut("properties")) {
+                strip_descriptions(p);
+            }
+        }
     }
 }
 

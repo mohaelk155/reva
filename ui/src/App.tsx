@@ -2,6 +2,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect, useRef, useState } from "react";
 import { Dialogs, Logo, pickAndOpen, SearchBar, SearchHandle, StatusBar, Toasts, Toolbar } from "./components/Chrome";
 import { AuditTab } from "./components/Audit";
+import { LabPanel } from "./components/Lab";
 import { Console } from "./components/Console";
 import { listen } from "@tauri-apps/api/event";
 import { DiffTab } from "./components/Diff";
@@ -20,6 +21,7 @@ export default function App() {
   const t = useT();
   const meta = useStore((s) => s.meta);
   const tab = useStore((s) => s.tab);
+  const labOpen = useStore((s) => s.labOpen);
   const loading = useStore((s) => s.loading);
   const consoleOpen = useStore((s) => s.consoleOpen);
   const search = useRef<SearchHandle>(null);
@@ -161,6 +163,7 @@ export default function App() {
       {meta && <SearchBar ref={search} />}
       <StatusBar />
       <Dialogs />
+      {labOpen && <LabPanel />}
       <Toasts />
       {(loading || dragging) && (
         <div className="fixed inset-0 bg-black/55 grid place-items-center z-30">

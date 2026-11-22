@@ -18,6 +18,9 @@ reva-android = { workspace = true }
 reva-firmware = { workspace = true }
 reva-capture = { workspace = true }
 reva-web = { workspace = true }
+reva-live = { workspace = true }
+reva-backends = { workspace = true }
+reva-lab = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]

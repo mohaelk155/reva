@@ -1,0 +1,20 @@
+[package]
+name = "reva-live"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Análisis en vivo: captura de procesos con PTY, observación del sistema de ficheros, comparación de ejecuciones, navegador por CDP, dispositivos Android (adb) y Frida"
+
+[dependencies]
+reva-core = { workspace = true }
+reva-capture = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+regex = { workspace = true }
+sha2 = { workspace = true }
+portable-pty = { workspace = true }
+tungstenite = { workspace = true }
+base64 = { workspace = true }
+
+[lints]
+workspace = true

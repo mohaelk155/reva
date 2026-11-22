@@ -452,6 +452,8 @@ fn http_transport() {
             lang: Lang::Es,
             file: None,
             arch: None,
+            token: None,
+            allow_exec: false,
         });
     });
     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -539,7 +541,9 @@ fn http_transport() {
         allowed_hosts: vec![],
         lang: Lang::Es,
         file: None,
-        arch: None
+        arch: None,
+        token: None,
+        allow_exec: false,
     })
     .is_err());
 }

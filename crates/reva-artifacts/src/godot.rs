@@ -124,3 +124,42 @@ pub fn inspect(i: &Input) -> Result<Report, String> {
     rep.coverage = Coverage::complete(rep.data["file_count"].as_u64().unwrap_or(0));
     Ok(rep)
 }
+
+/// Extrae los ficheros no cifrados del PCK a `dest` (rutas saneadas).
+pub fn extract(i: &Input, dest: &std::path::Path) -> Result<Value, String> {
+    let rep = inspect(i)?;
+    let mut written = Vec::new();
+    let mut skipped = Vec::new();
+    let mut total = 0u64;
+    for f in rep.data["files"].as_array().into_iter().flatten() {
+        let path = f["path"].as_str().unwrap_or("");
+        let rel = path.trim_start_matches("res://").trim_start_matches("user://").trim_start_matches('/');
+        let safe = !rel.is_empty()
+            && std::path::Path::new(rel)
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)));
+        if !safe {
+            skipped.push(json!({ "path": path, "reason": "ruta insegura" }));
+            continue;
+        }
+        if f["encrypted"] == json!(true) {
+            skipped.push(json!({ "path": path, "reason": "cifrado" }));
+            continue;
+        }
+        let off = f["offset"].as_u64().unwrap_or(0) as usize;
+        let size = f["size"].as_u64().unwrap_or(0) as usize;
+        let Some(data) = i.bytes.get(off..off.saturating_add(size)) else {
+            skipped.push(json!({ "path": path, "reason": "fuera del fichero" }));
+            continue;
+        };
+        let md5_ok = f["md5"].as_str().map(|m| m == "00000000000000000000000000000000" || crate::util::md5(data) == m);
+        let out = dest.join(rel);
+        if let Some(p) = out.parent() {
+            std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&out, data).map_err(|e| format!("{}: {e}", out.display()))?;
+        total += size as u64;
+        written.push(json!({ "path": rel, "size": size, "md5_ok": md5_ok }));
+    }
+    Ok(json!({ "output_dir": dest.to_string_lossy(), "extracted": written.len(), "bytes": total, "files": written, "skipped": skipped, "engine_version": rep.data["engine_version"] }))
+}

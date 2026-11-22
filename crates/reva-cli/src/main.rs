@@ -26,7 +26,24 @@
 //! reva trace    <binario> path|build-path|feature|values|ui|graph|unknowns <arg> [--to B]
 //! reva evidence <binario> [--export bundle.json]
 //! reva mcp      [fichero] [--http --host 127.0.0.1 --port 8765 --allowed-hosts h1,h2]
-//! reva setup    [--agent claude-code] [--dry-run] [-y]
+//! reva setup    [--agent claude-code|…|grok] [--dry-run] [-y] [--plugin carpeta]
+//! reva doctor   [--deep]                           (proveedores, herramientas, agentes)
+//! reva tools    list|plan|install|uninstall [herramienta] [--approve]
+//! reva update   [--apply] [--no-tools]
+//! reva run      <programa> [args…] [--steps JSON|@f] [--strace] [--save c.json]
+//! reva compare-runs <a.json> <b.json> [--ignore regex]
+//! reva browse   <url> [--steps JSON|@f] [--screenshot p.png] [--save-scripts dir]
+//! reva adb      devices|info|packages|package|processes|connections|logcat [--package p] [--pull dir]
+//! reva frida    [--spawn prog…|--pid N|--name n] [--usb] --objc/--java/--native/--addr …
+//! reva external ghidra|ida|hopper <fichero> [--function f] [--decompile-all N]
+//! reva bridge   <ida|jeb|nombre|URL> [herramienta] [--args JSON]
+//! reva toolbox  wasm2wat|checksec|capinfos|extract_firmware <fichero> [--out dir]
+//! reva godot-extract <pck> <carpeta>
+//! reva patch    <fichero> --at 0x… --asm ret|return:0|nop… | --bytes HEX [--expect HEX] [-o salida]
+//! reva verify   differential|oracle|byte_compare --spec spec.json
+//! reva tweak    <binario> --class Clase [--method sel…] [--force sel=YES] [--out dir]
+//! reva audit-release-exposure <ruta>
+//! reva environment-build web|desktop <captura|app> --out dir [--arch arm64]
 //! ```
 
 use clap::{Parser, Subcommand};
@@ -75,6 +92,7 @@ macro_rules! errln {
 mod analysis;
 mod cmds;
 mod i18n_en;
+mod lab;
 mod python;
 mod setup;
 
@@ -246,6 +264,12 @@ enum Cmd {
         /// Hosts permitidos (obligatorio fuera de loopback), separados por comas.
         #[arg(long, value_delimiter = ',')]
         allowed_hosts: Vec<String>,
+        /// Token obligatorio (Authorization: Bearer); también REVA_MCP_TOKEN.
+        #[arg(long)]
+        token: Option<String>,
+        /// Permite (en HTTP) las herramientas que ejecutan programas o instalan software.
+        #[arg(long)]
+        allow_exec: bool,
     },
     /// Inspecciona cualquier fichero o carpeta (APK, .NET, WASM, firmware, capturas, Electron…).
     Inspect {
@@ -382,17 +406,307 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// Configura Reva como servidor MCP en tus agentes (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI).
+    /// Configura Reva como servidor MCP en tus agentes (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, Grok Build).
     Setup {
-        /// Solo este agente (claude-code, claude-desktop, cursor, codex, gemini).
+        /// Solo este agente (claude-code, claude-desktop, cursor, codex, gemini, grok).
         #[arg(long)]
         agent: Vec<String>,
+        /// Genera el plugin de Claude Code (marketplace + plugin con MCP y skill) en esta carpeta.
+        #[arg(long)]
+        plugin: Option<PathBuf>,
         /// Muestra los cambios sin escribir nada.
         #[arg(long)]
         dry_run: bool,
         /// No pide confirmación.
         #[arg(long, short = 'y')]
         yes: bool,
+    },
+    /// Diagnóstico: proveedores (Ghidra, IDA, Hopper, JEB…), herramientas, capacidades en vivo y agentes.
+    Doctor {
+        /// Pruebas reales (Ghidra headless).
+        #[arg(long)]
+        deep: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Herramientas gestionadas en ~/.reva/tools: list | plan | install | uninstall.
+    Tools {
+        /// list | plan | install | uninstall
+        #[arg(default_value = "list")]
+        action: String,
+        tool: Option<String>,
+        /// Aprobación explícita (herramientas comerciales como Hopper).
+        #[arg(long)]
+        approve: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Actualiza Reva y las herramientas gestionadas (por defecto solo comprueba).
+    Update {
+        /// Aplica las actualizaciones.
+        #[arg(long)]
+        apply: bool,
+        /// No mira las herramientas.
+        #[arg(long)]
+        no_tools: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Ejecuta un programa acotado (PTY) y observa salida, interacciones, ficheros y syscalls.
+    Run {
+        program: String,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+        /// Pasos de interacción en JSON (o @fichero): [{"expect":"Nombre:","send_line":"kabra"}]
+        #[arg(long)]
+        steps: Option<String>,
+        /// Sin PTY (tuberías).
+        #[arg(long)]
+        no_pty: bool,
+        #[arg(long, default_value_t = 30)]
+        timeout: u64,
+        /// Carpetas a vigilar (por defecto, el directorio de trabajo).
+        #[arg(long)]
+        watch: Vec<PathBuf>,
+        /// Directorio de trabajo.
+        #[arg(long)]
+        cwd: Option<PathBuf>,
+        /// Observa syscalls con strace (Linux).
+        #[arg(long)]
+        strace: bool,
+        /// Guarda la captura (JSON) para compare-runs.
+        #[arg(long)]
+        save: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Compara dos capturas de `reva run --save`.
+    CompareRuns {
+        a: PathBuf,
+        b: PathBuf,
+        /// Regex de líneas a ignorar.
+        #[arg(long)]
+        ignore: Vec<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Analiza una web en vivo con Chrome/Edge headless (estructura, red, cookies, consola, hallazgos).
+    Browse {
+        url: String,
+        /// Interacciones en JSON (o @fichero): [{"fill":"#user","text":"x"},{"click":"#login"}]
+        #[arg(long)]
+        steps: Option<String>,
+        #[arg(long)]
+        screenshot: Option<PathBuf>,
+        #[arg(long)]
+        save_scripts: Option<PathBuf>,
+        #[arg(long, default_value_t = 45)]
+        timeout: u64,
+        #[arg(long)]
+        proxy: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Dispositivos Android por adb: devices | info | packages | package | processes | connections | logcat.
+    Adb {
+        #[arg(default_value = "devices")]
+        action: String,
+        #[arg(long)]
+        package: Option<String>,
+        #[arg(long)]
+        serial: Option<String>,
+        /// Copia los APK del paquete a esta carpeta.
+        #[arg(long)]
+        pull: Option<PathBuf>,
+        /// Incluye apps del sistema.
+        #[arg(long)]
+        all: bool,
+        #[arg(long, default_value_t = 500)]
+        lines: usize,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Traza con Frida: hooks ObjC/Java/nativos/direcciones con argumentos y retorno.
+    Frida {
+        /// Programa (y argumentos) a lanzar, o identificador de app con --usb.
+        #[arg(long, num_args = 1.., allow_hyphen_values = true)]
+        spawn: Vec<String>,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        usb: bool,
+        #[arg(long)]
+        remote: Option<String>,
+        #[arg(long, allow_hyphen_values = true)]
+        objc: Vec<String>,
+        #[arg(long)]
+        java: Vec<String>,
+        #[arg(long)]
+        native: Vec<String>,
+        #[arg(long)]
+        addr: Vec<String>,
+        #[arg(long)]
+        backtrace: bool,
+        #[arg(long, default_value_t = 10)]
+        seconds: u64,
+        #[arg(long)]
+        stdin: Option<String>,
+        /// JavaScript adicional.
+        #[arg(long)]
+        script: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Analiza con Ghidra, IDA o Hopper headless (funciones, imports, strings y descompilación).
+    External {
+        /// ghidra | ida | hopper
+        provider: String,
+        file: PathBuf,
+        #[arg(long, allow_hyphen_values = true)]
+        function: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        decompile_all: usize,
+        /// Procesador de Ghidra (p. ej. "x86:LE:16:Real Mode").
+        #[arg(long)]
+        processor: Option<String>,
+        #[arg(long)]
+        no_cache: bool,
+        #[arg(long, default_value_t = 1800)]
+        timeout: u64,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Puente a otro servidor MCP de RE (IDA, JEB, Ghidra MCP…): lista o ejecuta sus herramientas.
+    Bridge {
+        bridge: String,
+        tool: Option<String>,
+        /// Argumentos JSON (o @fichero).
+        #[arg(long)]
+        args: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Herramientas opcionales: wasm2wat | checksec | capinfos | extract_firmware | apktool_decode.
+    Toolbox {
+        tool: String,
+        path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, default_value = "auto")]
+        engine: String,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Extrae los ficheros de un PCK de Godot.
+    GodotExtract {
+        path: PathBuf,
+        out: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Parchea un binario en un fichero nuevo (nop, ret, return:V, jmp/call, bytes).
+    Patch {
+        file: PathBuf,
+        /// Dirección virtual.
+        #[arg(long)]
+        at: Option<String>,
+        /// Offset en el fichero.
+        #[arg(long)]
+        offset: Option<u64>,
+        /// nop | nops:N | ret | return:V | jmp:0x… | call:0x…
+        #[arg(long)]
+        asm: Option<String>,
+        #[arg(long)]
+        bytes: Option<String>,
+        #[arg(long)]
+        expect: Option<String>,
+        /// Varios parches en JSON (o @fichero).
+        #[arg(long)]
+        patches: Option<String>,
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        arch: Option<String>,
+        #[arg(long)]
+        in_place: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verifica una reconstrucción: differential | oracle | byte_compare (parámetros en --spec).
+    Verify {
+        mode: String,
+        /// JSON (o @fichero) con los parámetros de reva_verify_reconstruction.
+        #[arg(long)]
+        spec: String,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Genera un proyecto Theos/Logos con %hook tipados para una clase ObjC del binario.
+    Tweak {
+        file: PathBuf,
+        #[arg(long)]
+        class: String,
+        #[arg(long = "method", allow_hyphen_values = true)]
+        methods: Vec<String>,
+        /// selector=VALOR (fuerza el retorno).
+        #[arg(long)]
+        force: Vec<String>,
+        #[arg(long)]
+        bundle: Vec<String>,
+        #[arg(long, default_value = "rootless")]
+        scheme: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        arch: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Qué expone una release: source maps, símbolos, secretos, .git/.env, rutas y hosts internos.
+    #[command(name = "audit-release-exposure")]
+    AuditReleaseExposure {
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        full: bool,
+    },
+    /// Entorno reproducible para agentes: web (HAR/mitmproxy) o desktop (app Linux con noVNC).
+    #[command(name = "environment-build")]
+    EnvironmentBuild {
+        /// web | desktop
+        kind: String,
+        path: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        arch: Option<String>,
+        #[arg(long)]
+        host: Option<String>,
+        #[arg(long)]
+        json: bool,
     },
     /// Emula una función ARM64 (o, con --call, la llamada de un sitio con sus argumentos reales).
     Emu {
@@ -814,6 +1128,8 @@ fn run(cli: Cli) -> R<()> {
             host,
             port,
             allowed_hosts,
+            token,
+            allow_exec,
         } => {
             let lang = reva_core::i18n::current();
             if http {
@@ -824,6 +1140,8 @@ fn run(cli: Cli) -> R<()> {
                     lang,
                     file,
                     arch,
+                    token,
+                    allow_exec,
                 })
             } else {
                 reva_mcp::serve_stdio(file.as_deref(), arch.as_deref(), lang)
@@ -918,9 +1236,72 @@ fn run(cli: Cli) -> R<()> {
         Cmd::Providers { json } => cmds::providers(json),
         Cmd::Setup {
             agent,
+            plugin,
             dry_run,
             yes,
-        } => setup::run(&agent, dry_run, yes),
+        } => match plugin {
+            Some(dir) => setup::plugin(&dir),
+            None => setup::run(&agent, dry_run, yes),
+        },
+        Cmd::Doctor { deep, json } => lab::doctor(deep, json),
+        Cmd::Tools { action, tool, approve, json } => lab::tool("reva_manage_tools", serde_json::json!({ "action": action, "tool": tool, "approve": approve }), json, true),
+        Cmd::Update { apply, no_tools, json } => lab::tool("reva_update", serde_json::json!({ "check_only": !apply, "tools": !no_tools }), json, true),
+        Cmd::Run { program, args, steps, no_pty, timeout, watch, cwd, strace, save, json, full } => {
+            let steps = lab::json_arg(steps.as_deref())?;
+            let mut a = serde_json::json!({ "program": program, "args": args, "pty": !no_pty, "timeout_s": timeout, "trace_syscalls": strace,
+                "watch": watch.iter().map(|w| lab::abs(w)).collect::<Vec<_>>(), "cwd": cwd.map(|c| lab::abs(&c)).unwrap_or_else(|| std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()) });
+            if let (false, Some(o)) = (steps.is_null(), a.as_object_mut()) {
+                o.insert("steps".into(), steps);
+            }
+            lab::run(a, save.as_deref(), json, full)
+        }
+        Cmd::CompareRuns { a, b, ignore, json, full } => lab::compare_runs(&a, &b, &ignore, json, full),
+        Cmd::Browse { url, steps, screenshot, save_scripts, timeout, proxy, json, full } => {
+            let steps = lab::json_arg(steps.as_deref())?;
+            let mut a = serde_json::json!({ "url": url, "timeout_s": timeout, "proxy": proxy, "screenshot": screenshot.map(|p| lab::abs(&p)), "save_scripts": save_scripts.map(|p| lab::abs(&p)) });
+            if let (false, Some(o)) = (steps.is_null(), a.as_object_mut()) {
+                o.insert("steps".into(), steps);
+            }
+            lab::tool("reva_analyze_website_live", a, json, full)
+        }
+        Cmd::Adb { action, package, serial, pull, all, lines, json, full } => lab::tool("reva_android_device", serde_json::json!({ "action": action, "package": package, "serial": serial, "pull_to": pull.map(|p| lab::abs(&p)), "third_party": !all, "lines": lines }), json, full),
+        Cmd::Frida { spawn, pid, name, usb, remote, objc, java, native, addr, backtrace, seconds, stdin, script, json, full } => {
+            let script = match script {
+                Some(p) => Some(std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?),
+                None => None,
+            };
+            lab::tool("reva_frida_trace", serde_json::json!({ "spawn": spawn, "pid": pid, "name": name, "usb": usb, "remote": remote, "objc": objc, "java": java, "native": native, "addresses": addr, "backtrace": backtrace, "seconds": seconds, "stdin": stdin.map(|s| s.replace("\\n", "\n")), "script": script }), json, full)
+        }
+        Cmd::External { provider, file, function, decompile_all, processor, no_cache, timeout, json, full } => lab::tool("reva_external_analyze", serde_json::json!({ "provider": provider, "path": lab::abs(&file), "function": function, "decompile_all": decompile_all, "processor": processor, "use_cache": !no_cache, "timeout_s": timeout }), json, full),
+        Cmd::Bridge { bridge, tool, args, json, full } => {
+            let a = lab::json_arg(args.as_deref())?;
+            lab::tool("reva_external_bridge", serde_json::json!({ "bridge": bridge, "tool": tool, "arguments": if a.is_null() { serde_json::json!({}) } else { a } }), json, full)
+        }
+        Cmd::Toolbox { tool, path, out, engine, json, full } => lab::tool("reva_toolbox", serde_json::json!({ "tool": tool, "path": lab::abs(&path), "out": out.map(|p| lab::abs(&p)), "engine": engine }), json, full),
+        Cmd::GodotExtract { path, out, json } => lab::tool("reva_extract_godot_pck", serde_json::json!({ "path": lab::abs(&path), "out": lab::abs(&out) }), json, false),
+        Cmd::Patch { file, at, offset, asm, bytes, expect, patches, output, arch, in_place, json } => {
+            let mut list = lab::json_arg(patches.as_deref())?;
+            if list.is_null() {
+                list = serde_json::json!([{ "address": at, "offset": offset, "asm": asm, "bytes": bytes, "expect": expect }]);
+            }
+            lab::tool("reva_patch_binary", serde_json::json!({ "path": lab::abs(&file), "patches": list, "output": output.map(|p| p.to_string_lossy().into_owned()), "arch": arch, "in_place": in_place }), json, true)
+        }
+        Cmd::Verify { mode, spec, json, full } => {
+            let mut a = lab::json_arg(Some(&spec))?;
+            if !a.is_object() {
+                return Err("--spec debe ser un objeto JSON".into());
+            }
+            if let Some(o) = a.as_object_mut() {
+                o.insert("mode".into(), serde_json::json!(mode));
+            }
+            lab::tool("reva_verify_reconstruction", a, json, full)
+        }
+        Cmd::Tweak { file, class, methods, force, bundle, scheme, name, out, arch, json } => {
+            let force: serde_json::Map<String, serde_json::Value> = force.iter().filter_map(|f| f.split_once('=').map(|(k, v)| (k.to_string(), serde_json::json!(v)))).collect();
+            lab::tweak(&file, arch.as_deref(), serde_json::json!({ "class": class, "methods": methods, "force_return": force, "filter_bundles": bundle, "scheme": scheme, "name": name, "out_dir": lab::abs(&out) }), json, true)
+        }
+        Cmd::AuditReleaseExposure { path, json, full } => lab::tool("reva_audit_release_exposure", serde_json::json!({ "path": lab::abs(&path) }), json, full),
+        Cmd::EnvironmentBuild { kind, path, out, arch, host, json } => lab::tool("reva_build_environment", serde_json::json!({ "kind": kind, "path": lab::abs(&path), "out_dir": lab::abs(&out), "arch": arch, "host": host }), json, true),
         Cmd::Emu {
             file,
             target,

@@ -60,6 +60,8 @@ pub struct AppState {
     /// Segunda versión abierta para comparar.
     diff: Mutex<Option<DiffState>>,
     py_kill: Mutex<Option<Arc<Mutex<std::process::Child>>>>,
+    /// Laboratorio: servidor MCP en proceso (todas las herramientas de Reva).
+    lab: Arc<Mutex<Option<reva_mcp::server::Server>>>,
 }
 
 type R<T> = Result<T, String>;
@@ -776,6 +778,39 @@ async fn py_stop(state: State<'_, AppState>) -> R<()> {
     Ok(())
 }
 
+fn lab_lang() -> reva_core::i18n::Lang {
+    if reva_core::i18n::is_en() {
+        reva_core::i18n::Lang::En
+    } else {
+        reva_core::i18n::Lang::Es
+    }
+}
+
+/// Herramientas del laboratorio (las mismas que el servidor MCP).
+#[tauri::command]
+async fn lab_tools(state: State<'_, AppState>) -> R<serde_json::Value> {
+    let mut g = state.lab.lock().map_err(|_| "estado bloqueado".to_string())?;
+    let lang = lab_lang();
+    let srv = g.get_or_insert_with(|| reva_mcp::server::Server::new(lang));
+    srv.lang = lang;
+    Ok(serde_json::json!({ "tools": srv.tools_list(), "workflows": reva_mcp::prompts::workflows(lang == reva_core::i18n::Lang::En, None) }))
+}
+
+/// Ejecuta una herramienta del laboratorio en segundo plano.
+#[tauri::command]
+async fn lab_call(state: State<'_, AppState>, name: String, args: serde_json::Value) -> R<serde_json::Value> {
+    let lab = state.lab.clone();
+    let lang = lab_lang();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut g = lab.lock().map_err(|_| "estado bloqueado".to_string())?;
+        let srv = g.get_or_insert_with(|| reva_mcp::server::Server::new(lang));
+        srv.lang = lang;
+        Ok(srv.call(&name, &args))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Punto de entrada de la app.
 pub fn run() {
     let state = AppState::default();
@@ -834,7 +869,9 @@ pub fn run() {
             py_info,
             py_exec,
             py_run_file,
-            py_stop
+            py_stop,
+            lab_tools,
+            lab_call
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

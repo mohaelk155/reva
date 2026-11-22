@@ -186,3 +186,10 @@ export const api = {
 };
 
 export const errText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
+
+// Laboratorio: las herramientas del servidor MCP desde la app.
+export interface LabProp { type?: string; description?: string; enum?: string[]; default?: unknown }
+export interface LabTool { name: string; description?: string; inputSchema?: { properties?: Record<string, LabProp>; required?: string[] } }
+export const labTools = () => invoke<{ tools: LabTool[]; workflows: unknown[] }>("lab_tools");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const labCall = (name: string, args: Record<string, unknown>) => invoke<Record<string, any>>("lab_call", { name, args });

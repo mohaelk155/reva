@@ -13,6 +13,9 @@ pub mod util;
 pub mod apksig;
 pub mod axml;
 pub mod beam;
+pub mod core;
+pub mod dos;
+pub mod jeb;
 pub mod deno;
 pub mod der;
 pub mod dwarf;
@@ -125,6 +128,30 @@ pub struct Kind {
 /// Todos los formatos, del más específico al más genérico.
 pub fn kinds() -> Vec<Kind> {
     vec![
+        Kind {
+            id: "linux_core",
+            title: "Linux core dump (ELF ET_CORE: signal, threads, registers, mappings)",
+            inspect: core::inspect_core,
+            sniff: core::sniff_core,
+        },
+        Kind {
+            id: "apport_crash",
+            title: "Ubuntu apport crash report (.crash)",
+            inspect: core::inspect_apport,
+            sniff: core::sniff_apport,
+        },
+        Kind {
+            id: "dos_mz",
+            title: "DOS 16-bit executable (MZ/NE/.COM, 8086 entry disassembly)",
+            inspect: dos::inspect,
+            sniff: dos::sniff,
+        },
+        Kind {
+            id: "jeb_project",
+            title: "JEB project (.jdb2)",
+            inspect: jeb::inspect,
+            sniff: jeb::sniff,
+        },
         Kind {
             id: "flutter_apk",
             title: "Flutter APK (Dart snapshot, engine)",
@@ -309,8 +336,15 @@ pub fn inspect(inp: &Input, kind: Option<&str>) -> Result<Report, String> {
 
 /// ¿Es un ejecutable nativo (ELF/PE/Mach-O)?
 pub fn is_native(b: &[u8]) -> bool {
-    b.starts_with(b"\x7fELF")
-        || b.starts_with(b"MZ")
+    let elf_core = b.starts_with(b"\x7fELF") && b.get(0x10..0x12) == Some(&[4, 0]);
+    let pe = b.starts_with(b"MZ")
+        && b.get(0x3c..0x40)
+            .and_then(|x| x.try_into().ok())
+            .map(u32::from_le_bytes)
+            .and_then(|o| b.get(o as usize..o as usize + 4))
+            == Some(b"PE\0\0");
+    (b.starts_with(b"\x7fELF") && !elf_core)
+        || pe
         || matches!(
             b.get(..4),
             Some([0xcf, 0xfa, 0xed, 0xfe] | [0xce, 0xfa, 0xed, 0xfe] | [0xca, 0xfe, 0xba, 0xbe])

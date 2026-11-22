@@ -14,6 +14,9 @@ members = [
     "crates/reva-inspect",
     "crates/reva-insight",
     "crates/reva-mcp",
+    "crates/reva-lab",
+    "crates/reva-backends",
+    "crates/reva-live",
     "crates/reva-arch",
     "crates/reva-analysis",
     "crates/reva-export",
@@ -41,6 +44,9 @@ default-members = [
     "crates/reva-inspect",
     "crates/reva-insight",
     "crates/reva-mcp",
+    "crates/reva-lab",
+    "crates/reva-backends",
+    "crates/reva-live",
     "crates/reva-arch",
     "crates/reva-analysis",
     "crates/reva-export",
@@ -87,6 +93,15 @@ reva-capture = { path = "crates/reva-capture" }
 reva-android = { path = "crates/reva-android" }
 reva-dotnet = { path = "crates/reva-dotnet" }
 reva-artifacts = { path = "crates/reva-artifacts" }
+reva-live = { path = "crates/reva-live" }
+reva-backends = { path = "crates/reva-backends" }
+reva-lab = { path = "crates/reva-lab" }
+portable-pty = "0.9"
+tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+base64 = "0.22"
+ureq = { version = "2", features = ["json"] }
+tar = "0.4"
+ruzstd = "0.8"
 goblin = { version = "0.10", default-features = false, features = ["std", "elf32", "elf64", "pe32", "pe64", "mach32", "mach64", "endian_fd", "archive", "te"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 gimli = { version = "0.31", default-features = false, features = ["read", "std"] }

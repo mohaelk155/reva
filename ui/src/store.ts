@@ -59,6 +59,9 @@ interface State {
   setCg: (r: Partial<CgRequest>) => void;
   /** Consola Python */
   consoleOpen: boolean;
+  /** Laboratorio (todas las herramientas MCP). */
+  labOpen: boolean;
+  setLabOpen: (open: boolean) => void;
   con: ConLine[];
   pyRunning: boolean;
   py: PyInfo | null;
@@ -134,6 +137,8 @@ export const useStore = create<State>((set, get) => ({
   setGraphMode: (graphMode) => set({ graphMode, tab: "graph" }),
   setCg: (r) => set({ cg: { ...get().cg, ...r }, graphMode: "calls", tab: "graph" }),
   consoleOpen: false,
+  labOpen: false,
+  setLabOpen: (labOpen) => set({ labOpen }),
   con: [],
   pyRunning: false,
   py: null,

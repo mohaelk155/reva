@@ -229,3 +229,186 @@ pub fn summarize(ex: &[Exchange], meta: Value) -> Value {
         "exchanges": ex.iter().take(2000).map(|e| json!({ "method": e.method, "url": e.url, "status": e.status, "mime": e.mime, "response_size": e.resp_size, "time_ms": e.time_ms, "started": e.started })).collect::<Vec<_>>(),
     })
 }
+
+/// Valor tnetstring (formato nativo de mitmproxy: `longitud:datos tipo`).
+#[derive(Debug, Clone)]
+pub enum Tn {
+    Bytes(Vec<u8>),
+    Str(String),
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    Null,
+    List(Vec<Tn>),
+    Dict(Vec<(String, Tn)>),
+}
+
+impl Tn {
+    pub fn get(&self, k: &str) -> Option<&Tn> {
+        match self {
+            Tn::Dict(d) => d.iter().find(|(a, _)| a == k).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+    pub fn text(&self) -> Option<String> {
+        match self {
+            Tn::Bytes(b) => Some(String::from_utf8_lossy(b).into_owned()),
+            Tn::Str(s) => Some(s.clone()),
+            Tn::Int(i) => Some(i.to_string()),
+            Tn::Float(f) => Some(f.to_string()),
+            _ => None,
+        }
+    }
+    pub fn int(&self) -> Option<i64> {
+        match self {
+            Tn::Int(i) => Some(*i),
+            Tn::Float(f) => Some(*f as i64),
+            _ => None,
+        }
+    }
+    pub fn float(&self) -> Option<f64> {
+        match self {
+            Tn::Int(i) => Some(*i as f64),
+            Tn::Float(f) => Some(*f),
+            _ => None,
+        }
+    }
+}
+
+/// Lee un valor tnetstring en `pos`; devuelve (valor, siguiente posición).
+pub fn tnetstring(b: &[u8], pos: usize, depth: usize) -> Option<(Tn, usize)> {
+    if depth > 64 {
+        return None;
+    }
+    let colon = pos + b.get(pos..(pos + 12).min(b.len()))?.iter().position(|&c| c == b':')?;
+    let len: usize = std::str::from_utf8(b.get(pos..colon)?).ok()?.parse().ok()?;
+    let data = b.get(colon + 1..colon + 1 + len)?;
+    let tag = *b.get(colon + 1 + len)?;
+    let next = colon + 2 + len;
+    let v = match tag {
+        b',' => Tn::Bytes(data.to_vec()),
+        b';' => Tn::Str(String::from_utf8_lossy(data).into_owned()),
+        b'#' => Tn::Int(std::str::from_utf8(data).ok()?.parse().ok()?),
+        b'^' => Tn::Float(std::str::from_utf8(data).ok()?.parse().ok()?),
+        b'!' => Tn::Bool(data == b"true"),
+        b'~' => Tn::Null,
+        b']' => {
+            let mut v = Vec::new();
+            let mut p = 0;
+            while p < data.len() {
+                let (x, n) = tnetstring(data, p, depth + 1)?;
+                v.push(x);
+                p = n;
+            }
+            Tn::List(v)
+        }
+        b'}' => {
+            let mut v = Vec::new();
+            let mut p = 0;
+            while p < data.len() {
+                let (k, n) = tnetstring(data, p, depth + 1)?;
+                let (x, n2) = tnetstring(data, n, depth + 1)?;
+                v.push((k.text().unwrap_or_default(), x));
+                p = n2;
+            }
+            Tn::Dict(v)
+        }
+        _ => return None,
+    };
+    Some((v, next))
+}
+
+pub fn is_mitm(b: &[u8]) -> bool {
+    matches!(tnetstring(b, 0, 0), Some((Tn::Dict(ref d), _)) if d.iter().any(|(k, _)| k == "type" || k == "request" || k == "version"))
+}
+
+fn tn_headers(h: Option<&Tn>) -> Vec<(String, String)> {
+    match h {
+        Some(Tn::List(l)) => l
+            .iter()
+            .filter_map(|x| match x {
+                Tn::List(kv) if kv.len() == 2 => Some((kv[0].text()?, kv[1].text()?)),
+                _ => None,
+            })
+            .collect(),
+        _ => vec![],
+    }
+}
+
+/// Flujos de mitmproxy (`mitmdump -w`).
+pub fn parse_mitm(b: &[u8]) -> Result<(Vec<Exchange>, Value), String> {
+    let mut pos = 0;
+    let mut ex = Vec::new();
+    let mut other: BTreeMap<String, u64> = BTreeMap::new();
+    let mut bodies = Vec::new();
+    let mut version = None;
+    while pos < b.len() && ex.len() < 200_000 {
+        let Some((f, n)) = tnetstring(b, pos, 0) else { break };
+        pos = n;
+        if version.is_none() {
+            version = f.get("version").and_then(Tn::int);
+        }
+        let typ = f.get("type").and_then(Tn::text).unwrap_or_else(|| "http".into());
+        if typ != "http" {
+            *other.entry(typ).or_default() += 1;
+            continue;
+        }
+        let Some(rq) = f.get("request") else { continue };
+        let scheme = rq.get("scheme").and_then(Tn::text).unwrap_or_else(|| "http".into());
+        let host = rq.get("host").and_then(Tn::text).unwrap_or_default();
+        let port = rq.get("port").and_then(Tn::int).unwrap_or(0);
+        let path = rq.get("path").and_then(Tn::text).unwrap_or_default();
+        let default_port = (scheme == "https" && port == 443) || (scheme == "http" && port == 80);
+        let url = if default_port || port == 0 {
+            format!("{scheme}://{host}{path}")
+        } else {
+            format!("{scheme}://{host}:{port}{path}")
+        };
+        let rs = f.get("response");
+        let resp_headers = tn_headers(rs.and_then(|r| r.get("headers")));
+        let mime = resp_headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default();
+        let t0 = rq.get("timestamp_start").and_then(Tn::float).unwrap_or(0.0);
+        let t1 = rs.and_then(|r| r.get("timestamp_end")).and_then(Tn::float).unwrap_or(t0);
+        let req_body = rq.get("content").and_then(Tn::text).unwrap_or_default();
+        if !req_body.is_empty() && bodies.len() < 200 {
+            let red = crate::http::redact_body(&req_body);
+            bodies.push(json!({ "url": url, "request_body": red.chars().take(400).collect::<String>() }));
+        }
+        ex.push(Exchange {
+            method: rq.get("method").and_then(Tn::text).unwrap_or_default(),
+            url,
+            status: rs.and_then(|r| r.get("status_code")).and_then(Tn::int).unwrap_or(0),
+            mime,
+            req_headers: tn_headers(rq.get("headers")),
+            resp_size: rs
+                .and_then(|r| r.get("content"))
+                .and_then(|c| match c {
+                    Tn::Bytes(b) => Some(b.len() as i64),
+                    _ => None,
+                })
+                .unwrap_or(0),
+            time_ms: (t1 - t0) * 1000.0,
+            started: format!("{t0}"),
+        });
+    }
+    if ex.is_empty() && other.is_empty() {
+        return Err("no se encontraron flujos de mitmproxy".into());
+    }
+    Ok((ex, json!({ "tool": "mitmproxy", "format_version": version, "non_http_flows": other, "request_bodies": bodies, "bytes_parsed": pos, "bytes_total": b.len() })))
+}
+
+/// Redacta valores de claves sensibles en cuerpos JSON o de formulario.
+pub fn redact_body(s: &str) -> String {
+    static RX: std::sync::OnceLock<Option<regex::Regex>> = std::sync::OnceLock::new();
+    match RX
+        .get_or_init(|| regex::Regex::new(r#"(?i)("?(?:pass(?:word)?|pwd|secret|token|api[_-]?key|otp|pin)"?\s*[:=]\s*"?)([^"&,}\s]+)"#).ok())
+        .as_ref()
+    {
+        Some(r) => r.replace_all(s, "$1[redactado]").into_owned(),
+        None => s.to_string(),
+    }
+}

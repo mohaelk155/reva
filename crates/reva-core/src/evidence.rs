@@ -66,6 +66,17 @@ impl Coverage {
             note: None,
         }
     }
+    /// Examinados `n` de un total desconocido o parcial.
+    pub fn partial(n: u64, note: impl Into<String>) -> Self {
+        Coverage {
+            status: Status::Partial,
+            examined: Some(n),
+            total: None,
+            next_offset: None,
+            exhausted: false,
+            note: Some(note.into()),
+        }
+    }
     pub fn unknown(note: impl Into<String>) -> Self {
         Coverage {
             status: Status::Unknown,

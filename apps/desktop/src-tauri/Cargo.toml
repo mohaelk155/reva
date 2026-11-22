@@ -29,6 +29,7 @@ reva-decomp.workspace = true
 reva-graph.workspace = true
 reva-diff.workspace = true
 reva-db.workspace = true
+reva-mcp.workspace = true
 
 [lints]
 workspace = true

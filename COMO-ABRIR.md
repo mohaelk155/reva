@@ -87,15 +87,30 @@ reva.cmd audit C:\ruta\App --format html -o informe.html
 | `trace <bin> feature login` | Trazas: path, build-path, feature, values, ui, graph, unknowns |
 | `evidence <bin> --export x.json` | Evidencias guardadas y paquete verificable |
 | `providers` | IDA / Ghidra / Hopper / Rizin / objdump y herramientas opcionales detectadas |
-| `setup` | Registra Reva en Claude Code, Claude Desktop, Cursor, Codex y Gemini CLI |
+| `setup` | Registra Reva en Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI y Grok Build (`--plugin dir`: plugin de Claude Code) |
+| `doctor` | Qué tienes instalado (Ghidra, IDA, Hopper, JEB, Frida, adb…) y cómo arreglar lo que falta |
+| `tools install ghidra` | Instala Ghidra / Java / JADX / Apktool / adb / Rizin / WABT / Frida en `%USERPROFILE%\.reva\tools` |
+| `external ghidra <bin> --function main` | Análisis y pseudo-C con Ghidra, IDA o Hopper en modo headless |
+| `bridge ida` | Usa el plugin MCP de IDA (o JEB) desde Reva |
+| `run <prog> --steps '[…]'` | Ejecuta acotado con PTY: salida, interacciones, ficheros, syscalls (`--save` + `compare-runs`) |
+| `browse <url>` | Web en vivo con Chrome/Edge headless: red, scripts, cookies, consola, hallazgos |
+| `adb devices\|info\|packages\|package` | Móvil Android conectado (`--pull` para bajar el APK) |
+| `frida --spawn … --objc "-[Clase sel:]"` | Traza en ejecución con Frida (local o `--usb`) |
+| `patch <bin> --at 0x… --asm return:1` | Parchea a un fichero nuevo (ARM64 y x86) |
+| `verify oracle --spec spec.json` | Comprueba una reconstrucción (differential / oracle / byte_compare) |
+| `tweak <bin> --class Clase --out dir` | Proyecto Theos con `%hook` tipados + script de Frida |
+| `audit-release-exposure <ruta>` | Secretos, source maps, símbolos, .git/.env en una release |
+| `environment-build web <har> --out dir` | Entorno reproducible para agentes (web o escritorio con noVNC) |
 
 Idioma: añade `--lang en` a cualquier comando (o `REVA_LANG=en`). En la app, botón **ES | EN** arriba.
+En la app, el botón **Laboratorio** da acceso a todas las herramientas (también sin binario abierto).
 
 ### Conectar Reva a Claude (u otro agente)
 ```cmd
 reva.exe setup            (detecta tus agentes, enseña el cambio y pide confirmación)
 reva.exe setup --dry-run  (solo enseña lo que haría)
 reva.exe mcp --http --port 8765   (servidor HTTP en http://127.0.0.1:8765/mcp)
+reva.exe mcp --http --token MISECRETO --allow-exec   (con token y permitiendo herramientas que ejecutan)
 ```
 
 ---

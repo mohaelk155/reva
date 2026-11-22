@@ -1,9 +1,12 @@
 # Reva
 
-Análisis estático de binarios: Mach-O (iOS/macOS), ELF (Android/Linux) y PE (Windows),
-ARM64 y x86-64, con decompilador a pseudo-C para ARM64, más APK/DEX, .NET, WASM, Electron,
-firmware, capturas y 26 formatos de artefacto. Español e inglés. Servidor MCP con evidencias.
-Núcleo en Rust · app de escritorio Tauri 2 + React · CLI `reva`.
+Ingeniería inversa de lo que sea: binarios Mach-O (iOS/macOS), ELF (Android/Linux), PE
+(Windows) y DOS de 16 bits, ARM64 y x86-64, con decompilador y emulador ARM64 propios; apps
+(APK/DEX, IPA, .deb de Theos, .NET, Electron, webs), firmware, capturas, crashes y 50
+formatos de artefacto; y comportamiento en ejecución (procesos con PTY, navegador, Android
+por adb, Frida). Ghidra, IDA, Hopper y JEB como proveedores opcionales gestionados.
+Español e inglés. Servidor MCP con evidencias (105 herramientas). Núcleo en Rust · app de
+escritorio Tauri 2 + React · CLI `reva`.
 
 ## Compilar la app en Windows
 
@@ -17,6 +20,83 @@ Núcleo en Rust · app de escritorio Tauri 2 + React · CLI `reva`.
 Modo desarrollo con recarga en caliente: `powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Dev`.
 En WSL/Linux: `./scripts/build-linux.sh --deps`. Instaladores de las 3 plataformas sin
 tocar tu máquina: sube el repo a GitHub y lanza el workflow **Instaladores** (`.github/workflows/release.yml`).
+
+## Iteración 11 — Todo lo de REA, y más ✅
+
+Comparado con REA (morluto/rea), Reva cubre ya todas sus capacidades y añade lo propio.
+Todo funciona igual desde la CLI, el servidor MCP y la app (panel **Laboratorio**).
+
+### En vivo (`crates/reva-live`)
+- **Procesos** (`reva run`, `reva_capture_process`): ejecución acotada con **PTY nativo**
+  (ConPTY en Windows) o tuberías, **interacciones guionizadas** (`expect`/`send`), código de
+  salida y señal, **ficheros creados/modificados/borrados** (con SHA-256) y, en Linux,
+  **syscalls** con strace. `reva compare-runs` / `reva_compare_process_runs` comparan
+  ejecuciones (salida normalizada, código, ficheros, syscalls).
+- **Navegador** (`reva browse`, `reva_analyze_website_live`): Chrome/Edge/Brave headless por
+  DevTools Protocol: estructura (formularios, scripts, iframes, frameworks, globals propias,
+  storage), red (peticiones, terceros, websockets, contenido mixto), cookies sin valores,
+  consola, excepciones, cabeceras de seguridad, interacciones (click/fill/submit/eval),
+  captura de pantalla y descarga de los scripts.
+- **Android por adb** (`reva adb`): dispositivos, estado de seguridad (root, SELinux,
+  arranque verificado), paquetes, permisos concedidos, extracción de APK, procesos,
+  conexiones y logcat.
+- **Frida** (`reva frida`, `reva_frida_trace`): hooks ObjC, Java, exports nativos y
+  direcciones, con argumentos, retorno y pila; local, USB o remoto. *(Mejora sobre REA.)*
+
+### Proveedores gestionados (`crates/reva-backends`)
+- `reva doctor` / `reva_doctor`: estado de Ghidra (con su Java), IDA, Hopper, JEB, Rizin,
+  objdump, JADX, Apktool, adb, WABT, Frida, pwntools, unblob, Binwalk, TShark y sigrok, de
+  los puentes MCP, de lo que hay en vivo y de los agentes; `--deep` hace una prueba real de
+  Ghidra headless.
+- `reva tools install ghidra|java|jadx|apktool|adb|rizin|wabt|frida|pwntools|unblob`:
+  instala en `~/.reva/tools` desde las releases oficiales (verifica el SHA-256 cuando el
+  origen lo publica). IDA, Hopper y JEB son comerciales: instrucciones (Hopper con `--approve`).
+- `reva external ghidra|ida|hopper <fichero> [--function f]` / `reva_external_analyze`:
+  análisis headless con scripts de exportación propios (funciones con firma, memoria,
+  imports, exports, strings y descompilación con llamantes/llamadas), cacheado por SHA-256.
+  Ghidra cubre también DOS de 16 bits y NE.
+- `reva bridge <ida|jeb|ghidra|URL> [herramienta]` / `reva_external_bridge`: cliente MCP
+  (Streamable HTTP + SSE) para el plugin MCP de IDA, JEB u otro servidor de RE.
+- `reva toolbox wasm2wat|checksec|capinfos|extract_firmware` para contrastar resultados.
+- `reva update`: actualiza Reva (git + cargo, o `REVA_UPDATE_URL`) y las herramientas.
+
+### Formatos nuevos
+Crashes de Linux (volcados ELF `ET_CORE` con hilos, registros, ficheros mapeados, módulo
+que falla y pila inferida; informes de apport), **DOS de 16 bits** (MZ, NE, .COM con
+desensamblado 8086 e INT 21h resueltas, empaquetadores), **mitmproxy** (tnetstring),
+proyectos **JEB**, extracción de **Godot PCK**, **IPA** (FairPlay, frameworks, motor,
+detección de jailbreak, dylibs inyectadas) y **.deb de jailbreak** (rootless/rootful/roothide,
+scripts del mantenedor, filtro de MobileSubstrate y **clases y métodos hookeados** leídos de
+los símbolos de Logos). *(IPA y .deb: mejora sobre REA.)*
+
+### Laboratorio (`crates/reva-lab`) — resultados comprobables
+- `reva patch` / `reva_patch_binary`: parches por dirección u offset en ELF, PE y Mach-O
+  (fino o fat), con atajos ARM64 y x86 (`nop`, `ret`, `return:V`, `jmp:`, `call:`),
+  comprobación de bytes y desensamblado antes/después; siempre a un fichero nuevo.
+- `reva verify` / `reva_verify_reconstruction`: **differential** (original y reconstrucción
+  con los mismos casos), **oracle** (un keygen reconstruido produce claves que el original
+  acepta; probado con 40 nombres) y **byte_compare** (compila la función reconstruida y la
+  compara instrucción a instrucción con la original).
+- `reva tweak <binario> --class X` / `reva_generate_theos_tweak`: proyecto Theos completo
+  (Tweak.x con `%hook` tipados desde el type encoding, Makefile rootless/rootful/roothide,
+  control, filtro y script de Frida equivalente). *(Mejora sobre REA.)*
+- `reva audit-release-exposure`: source maps con código fuente, DWARF/PDB, claves y tokens,
+  .git/.env, rutas del equipo de compilación y hosts internos/staging (APK/IPA por dentro).
+- `reva environment-build web|desktop`: sesión HAR/mitmproxy → servidor de reproducción +
+  `tools.json` (cada endpoint como herramienta) + registro para evaluar + Docker; app de
+  Linux → contenedor Xvfb + noVNC para amd64/arm64 con dependencias deducidas de DT_NEEDED.
+
+### MCP y agentes
+- 105 herramientas (23 nuevas). `REVA_MCP_OUTPUT_SCHEMA_PROFILE=compact|full` anuncia
+  `outputSchema` (el compacto ≤ 4096 bytes); `REVA_MCP_INPUT_SCHEMA=compact` reduce
+  `tools/list`.
+- HTTP: `--token` (o `REVA_MCP_TOKEN`; obligatorio fuera de loopback) y `--allow-exec`
+  (las herramientas que ejecutan programas están desactivadas por HTTP salvo que lo pidas).
+- `reva setup` añade **Grok Build** (`~/.grok/config.toml` y su skill);
+  `reva setup --plugin <carpeta>` genera el **plugin de Claude Code** (marketplace + MCP +
+  skill).
+- App de escritorio: botón **Laboratorio** con todas las herramientas (formulario generado
+  desde su esquema, resultado con evidencia y limitaciones).
 
 ## Iteración 10 — Idiomas, todos los formatos e IA (MCP) ✅
 
@@ -461,6 +541,9 @@ crates/
   reva-capture/ pcap, HAR/SAZ, sigrok, plists, strace/Procmon, webs, instalaciones
   reva-inspect/ agregador: detecta e inspecciona cualquier fichero o carpeta
   reva-insight/ grafos, trazas, comparación, desconocidos, proveedores externos
+  reva-live/    en vivo: procesos (PTY, ficheros, syscalls), navegador (CDP), adb, Frida
+  reva-backends/ Ghidra/IDA/Hopper headless, puentes MCP, instalador, doctor, update, toolbox
+  reva-lab/     parches, verificación de reconstrucciones, Theos, exposición, entornos
   reva-mcp/     servidor MCP (stdio + HTTP), contrato de evidencias, prompts
                 python/ (paquete reva + idc/idautils/idaapi/ida_* compatibles)
 apps/desktop/src-tauri/   app Tauri 2: session (self_cell) · api (pura, testeada) · comandos

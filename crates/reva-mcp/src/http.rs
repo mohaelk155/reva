@@ -20,6 +20,29 @@ pub struct Config {
     pub lang: Lang,
     pub file: Option<std::path::PathBuf>,
     pub arch: Option<String>,
+    /// Token obligatorio (`Authorization: Bearer …`); también REVA_MCP_TOKEN.
+    pub token: Option<String>,
+    /// Permite herramientas que ejecutan programas o instalan software.
+    pub allow_exec: bool,
+}
+
+impl Config {
+    pub fn new(host: &str, port: u16, lang: Lang) -> Self {
+        Config {
+            host: host.to_string(),
+            port,
+            allowed_hosts: vec![],
+            lang,
+            file: None,
+            arch: None,
+            token: None,
+            allow_exec: false,
+        }
+    }
+}
+
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 type Sessions = Arc<Mutex<HashMap<String, Arc<Mutex<Server>>>>>;
@@ -56,6 +79,12 @@ fn host_only(h: &str) -> String {
 pub fn validate_config(cfg: &Config) -> Result<(), String> {
     if !is_loopback(&cfg.host) && cfg.allowed_hosts.is_empty() {
         return Err(format!("escuchar en {} expone el servidor fuera de este equipo: indica los hosts permitidos con --allowed-hosts", cfg.host));
+    }
+    if !is_loopback(&cfg.host) && cfg.token.is_none() {
+        return Err(format!("escuchar en {} sin token dejaría el servidor abierto: usa --token (o REVA_MCP_TOKEN)", cfg.host));
+    }
+    if cfg.allow_exec && !is_loopback(&cfg.host) {
+        return Err("--allow-exec solo se permite escuchando en loopback".into());
     }
     Ok(())
 }
@@ -177,6 +206,12 @@ fn handle_conn(mut s: TcpStream, cfg: &Config, sessions: &Sessions) {
             );
         }
     }
+    if let Some(t) = &cfg.token {
+        let got = req.headers.get("authorization").and_then(|h| h.strip_prefix("Bearer ").or_else(|| h.strip_prefix("bearer "))).unwrap_or("");
+        if !ct_eq(got.as_bytes(), t.as_bytes()) {
+            return respond(&mut s, 401, "Unauthorized", &[("WWW-Authenticate", "Bearer".into())], &err_body("token ausente o incorrecto"));
+        }
+    }
     if req.path.split('?').next() != Some("/mcp") {
         return respond(
             &mut s,
@@ -223,6 +258,7 @@ fn handle_conn(mut s: TcpStream, cfg: &Config, sessions: &Sessions) {
             let (id, srv) = if is_init {
                 let id = new_id();
                 let mut srv = Server::new(cfg.lang);
+                srv.allow_exec = cfg.allow_exec;
                 if let Some(f) = &cfg.file {
                     if let Err(e) = srv.open(f, cfg.arch.as_deref(), None) {
                         return respond(&mut s, 500, "Internal Server Error", &[], &err_body(&e));
@@ -292,7 +328,10 @@ fn handle_conn(mut s: TcpStream, cfg: &Config, sessions: &Sessions) {
 }
 
 /// Arranca el servidor HTTP (bloquea).
-pub fn serve(cfg: Config) -> Result<(), String> {
+pub fn serve(mut cfg: Config) -> Result<(), String> {
+    if cfg.token.is_none() {
+        cfg.token = std::env::var("REVA_MCP_TOKEN").ok().filter(|t| !t.is_empty());
+    }
     validate_config(&cfg)?;
     let addr = if cfg.host.contains(':') && !cfg.host.starts_with('[') {
         format!("[{}]:{}", cfg.host, cfg.port)

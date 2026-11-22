@@ -1,6 +1,6 @@
 ---
 name: reva
-description: Binary and artifact analysis with Reva over MCP (Mach-O/ELF/PE, APK/DEX, .NET, WASM, Electron, firmware, captures, AI models). Use it to understand what an executable does, compare versions, trace a feature, explain a crash or audit an app, with verifiable evidence.
+description: Reverse engineering with Reva over MCP — binaries (Mach-O/ELF/PE, DOS), apps (APK, IPA, Theos .deb, .NET, Electron, websites), firmware, captures, crashes and runtime behavior (processes, browser, adb, Frida), with optional Ghidra/IDA/Hopper, patching, reconstruction verification and Theos tweaks. Use it to understand what something does, compare versions, trace a feature, explain a crash or audit an app, with verifiable evidence.
 ---
 
 # Reva — evidence-based analysis
@@ -24,11 +24,17 @@ with **evidence**: `evidence_id`, `normalized_result`, `coverage`, `locations`,
 - Tracing: `reva_trace_feature {query}`, `reva_trace_call_path {from,to}`, `reva_build_call_path {target}`, `reva_trace_native_values {target}`, `reva_trace_native_ui_action {action}`.
 - Comparing: `reva_find_changed_behavior`, `reva_match_native_functions`, `reva_compare_functions`, `reva_compare_artifacts`.
 - Artifacts: `reva_inspect_artifact` (auto-detect) or the specific one (`reva_analyze_android_apk`, `reva_inspect_dotnet_assembly`, `reva_analyze_javascript_application`, `reva_inspect_firmware`, `reva_inspect_network_capture`, `reva_inspect_wasm_artifact`…).
+- More formats: `reva_inspect_ipa`, `reva_inspect_deb_package` (tweaks: filter and hooked methods), `reva_inspect_linux_crash`, `reva_inspect_dos_executable`, `reva_inspect_mitmproxy_flows`, `reva_inspect_jeb_project`, `reva_extract_godot_pck`.
+- Live (only with the user's permission and in a test environment): `reva_capture_process` (PTY, `steps` expect/send, files, syscalls; `save_as`) → `reva_compare_process_runs`; `reva_analyze_website_live {url, steps}`; `reva_android_device {action}`; `reva_frida_trace {spawn|pid, objc/java/native}`.
+- Providers: `reva_doctor` first; `reva_manage_tools` (install ghidra/java/jadx…); `reva_external_analyze {provider: ghidra|ida|hopper, function}`; `reva_external_bridge` (IDA/JEB MCP); `reva_toolbox` (wasm2wat, checksec, capinfos, unblob/Binwalk).
+- Verifiable results: `reva_verify_reconstruction` (differential, oracle —e.g. a keygen the original accepts—, byte_compare), `reva_patch_binary` (always to a new file), `reva_generate_theos_tweak {class}`, `reva_audit_release_exposure`, `reva_build_environment {web|desktop}`.
 - Wrap-up: `reva_audit_residual_unknowns` and `reva_export_evidence_bundle {path}`.
 
 ## Bundled prompts
 `investigate_feature`, `compare_application_versions`, `verify_reconstruction`, `trace_crash`, `audit_residual_unknowns`, `prepare_bounded_process_capture`.
 
 ## Safety
-- Reva never runs the binary. Process captures are only **planned** (`reva_plan_process_capture`); run them yourself in a test environment.
-- Credentials in captures are shown truncated.
+- Static analysis never runs the binary. Live tools (`reva_capture_process`, `reva_frida_trace`, `reva_analyze_website_live`, `reva_verify_reconstruction`…) **do run code**: ask the user first and use them with trusted programs or in a VM. `reva_plan_process_capture` only plans.
+- Over HTTP, executing tools are disabled unless `--allow-exec`; off loopback a `--token` is required.
+- Patches are written to a new file; signatures (Mach-O, Authenticode) become invalid and the result explains how to re-sign.
+- Credentials in captures and secrets found are shown truncated.

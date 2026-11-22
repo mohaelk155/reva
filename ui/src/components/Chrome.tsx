@@ -84,6 +84,7 @@ export function Toolbar({ onSearch }: { onSearch: () => void }) {
   const running = useStore((s) => s.auditRunning);
   const consoleOpen = useStore((s) => s.consoleOpen);
   const toggleConsole = useStore((s) => s.toggleConsole);
+  const setLabOpen = useStore((s) => s.setLabOpen);
   const tabs: [CenterTab, string][] = [
     ["audit", t("chrome.tabReport")],
     ...(hasDiff ? ([["diff", "Diff"]] as [CenterTab, string][]) : []),
@@ -127,6 +128,9 @@ export function Toolbar({ onSearch }: { onSearch: () => void }) {
           <button className={`btn ${consoleOpen ? "border-acc text-white" : ""}`} onClick={() => toggleConsole()} title={t("chrome.pythonTitle")} data-testid="python-btn">
             Python
           </button>
+          <button className="btn" onClick={() => setLabOpen(true)} title={t("lab.buttonTitle")} data-testid="lab-btn">
+            {t("lab.button")}
+          </button>
           <button
             className="ml-1 px-3 py-1 rounded-md text-[12.5px] whitespace-nowrap font-semibold tracking-wide text-white bg-gradient-to-r from-[#2d6cdf] to-[#7c5cff] hover:brightness-110 disabled:opacity-60 flex items-center gap-1.5"
             onClick={() => void analyzeAll()}
@@ -152,6 +156,9 @@ export function Toolbar({ onSearch }: { onSearch: () => void }) {
       )}
       {!meta && (
         <div className="ml-auto flex items-center gap-2">
+          <button className="btn" onClick={() => setLabOpen(true)} title={t("lab.buttonTitle")} data-testid="lab-btn">
+            {t("lab.button")}
+          </button>
           <LangSwitch />
           <button className="btn" onClick={() => setDialog({ kind: "about" })} title={t("chrome.about")}>
             ⓘ

@@ -499,3 +499,51 @@ fn elf_deps_notes_hardening() {
     assert_eq!(st(&p, "DEP (NX_COMPAT)"), "enabled");
     assert_eq!(st(&p, "HIGH_ENTROPY_VA"), "enabled");
 }
+
+#[test]
+fn linux_core_dump() {
+    let i = reva_artifacts::Input::from_path(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts/crash/segv.core")).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!reva_artifacts::is_native(&i.bytes), "un core no es un binario nativo");
+    let r = reva_artifacts::inspect(&i, None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(r.kind, "linux_core");
+    assert_eq!(r.data["signal"]["name"], "SIGSEGV");
+    assert_eq!(r.data["process"]["command"], "segv");
+    assert_eq!(r.data["siginfo"]["fault_address"], "0x0");
+    assert!(r.data["crashing_thread"]["pc_module"]["module"].as_str() == Some("segv"), "{:#}", r.data["crashing_thread"]);
+    assert!(r.data["crashing_thread"]["registers"]["rip"].as_str().is_some());
+    assert!(r.data["modules"].as_array().is_some_and(|m| m.iter().any(|x| x.as_str().is_some_and(|s| s.contains("libc")))));
+}
+
+#[test]
+fn apport_dos_jeb() {
+    let p = |f: &str| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts").join(f);
+    let a = reva_artifacts::inspect(&reva_artifacts::Input::from_path(&p("crash/_usr_bin_demo.0.crash")).unwrap_or_else(|e| panic!("{e}")), None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(a.kind, "apport_crash");
+    assert_eq!(a.data["stacktrace_top"][0], "parse (s=0x55 \"boom!\") at segv.c:3");
+    let d = reva_artifacts::inspect(&reva_artifacts::Input::from_path(&p("dos/hola.exe")).unwrap_or_else(|e| panic!("{e}")), None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(d.kind, "dos_mz");
+    let calls = d.data["interrupt_calls"].as_array().cloned().unwrap_or_default();
+    assert_eq!(calls.len(), 2, "{:#}", d.data);
+    assert_eq!(calls[0]["ah"], "09h");
+    assert_eq!(calls[1]["ah"], "4Ch");
+    assert_eq!(d.data["entry_disassembly"].as_array().map(Vec::len), Some(7));
+    let c = reva_artifacts::inspect(&reva_artifacts::Input::from_path(&p("dos/hola.com")).unwrap_or_else(|e| panic!("{e}")), None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(c.data["format"], "COM");
+    assert_eq!(c.data["entry_disassembly"].as_array().map(Vec::len), Some(4));
+    let j = reva_artifacts::inspect(&reva_artifacts::Input::from_path(&p("crash/demo.jdb2")).unwrap_or_else(|e| panic!("{e}")), None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(j.kind, "jeb_project");
+    // un PE de verdad sigue siendo nativo
+    let pe = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/Native_x64.dll")).unwrap_or_default();
+    assert!(reva_artifacts::is_native(&pe));
+}
+
+#[test]
+fn godot_extract() {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/artifacts/game.pck");
+    let i = reva_artifacts::Input::from_path(&p).unwrap_or_else(|e| panic!("{e}"));
+    let out = std::env::temp_dir().join(format!("reva-pck-{}", std::process::id()));
+    let v = reva_artifacts::godot::extract(&i, &out).unwrap_or_else(|e| panic!("{e}"));
+    assert!(v["extracted"].as_u64().unwrap_or(0) >= 1, "{v:#}");
+    assert!(v["files"].as_array().is_some_and(|f| f.iter().all(|x| x["md5_ok"] != false)), "{v:#}");
+    let _ = std::fs::remove_dir_all(&out);
+}

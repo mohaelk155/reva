@@ -9,6 +9,7 @@
 
 pub mod catalog;
 pub mod contract;
+mod extra;
 pub mod http;
 pub mod legacy;
 pub mod prompts;

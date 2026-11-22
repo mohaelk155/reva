@@ -1,5 +1,5 @@
 //! `reva setup`: registra Reva como servidor MCP en los agentes instalados
-//! (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI) e instala la
+//! (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, Grok Build) e instala la
 //! skill. Muestra los cambios, pide confirmación y hace copia de seguridad.
 // `Value[..]` de serde_json no entra en pánico.
 #![allow(clippy::indexing_slicing)]
@@ -114,6 +114,17 @@ fn agents() -> Vec<Agent> {
             fmt: Fmt::JsonMcpServers,
             detected: h.join(".gemini").is_dir() || on_path(&["gemini"]),
             skill: None,
+        },
+        {
+            let gh = std::env::var_os("GROK_HOME").map(PathBuf::from).unwrap_or_else(|| h.join(".grok"));
+            Agent {
+                id: "grok",
+                name: "Grok Build",
+                config: gh.join("config.toml"),
+                fmt: Fmt::CodexToml,
+                detected: gh.is_dir() || on_path(&["grok"]),
+                skill: Some(gh.join("skills").join("reva").join("SKILL.md")),
+            }
         },
     ]
 }
@@ -249,7 +260,7 @@ pub fn run(only: &[String], dry_run: bool, yes: bool) -> R<()> {
     for o in only {
         if !all.iter().any(|a| a.id == o) {
             return Err(format!(
-                "agente desconocido: {o} (claude-code, claude-desktop, cursor, codex, gemini)"
+                "agente desconocido: {o} (claude-code, claude-desktop, cursor, codex, gemini, grok)"
             ));
         }
     }
@@ -264,7 +275,7 @@ pub fn run(only: &[String], dry_run: bool, yes: bool) -> R<()> {
         })
         .collect();
     if chosen.is_empty() {
-        outln!("No se detectó ningún agente (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI). Usa --agent para forzarlo.");
+        outln!("No se detectó ningún agente (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, Grok Build). Usa --agent para forzarlo.");
         return Ok(());
     }
     let skill = if reva_core::i18n::is_en() {
@@ -331,6 +342,45 @@ pub fn run(only: &[String], dry_run: bool, yes: bool) -> R<()> {
     Ok(())
 }
 
+/// Plugin de Claude Code: marketplace local con el plugin «reva» (servidor
+/// MCP + skill). Se instala con `/plugin marketplace add <carpeta>` y
+/// `/plugin install reva@reva`.
+pub fn plugin(dir: &Path) -> R<()> {
+    let skill = if reva_core::i18n::is_en() { SKILL_EN } else { SKILL_ES };
+    let root = dir.join("reva");
+    let files: Vec<(PathBuf, String)> = vec![
+        (
+            dir.join(".claude-plugin").join("marketplace.json"),
+            serde_json::to_string_pretty(&json!({
+                "name": "reva", "owner": { "name": "Kabra (@KabraxKing)" },
+                "plugins": [{ "name": "reva", "source": "./reva", "description": "Reva: ingeniería inversa de binarios, apps y comportamiento en ejecución por MCP" }]
+            })).map_err(|e| e.to_string())?,
+        ),
+        (
+            root.join(".claude-plugin").join("plugin.json"),
+            serde_json::to_string_pretty(&json!({
+                "name": "reva", "version": env!("CARGO_PKG_VERSION"),
+                "description": "Reva: análisis de binarios (Mach-O/ELF/PE), APK, .NET, Electron, iOS, firmware, capturas y ejecución en vivo, con evidencias",
+                "author": { "name": "Kabra (@KabraxKing)" }, "license": "MIT OR Apache-2.0", "keywords": ["reverse-engineering", "mcp", "ios", "android", "binary-analysis"]
+            })).map_err(|e| e.to_string())?,
+        ),
+        (
+            root.join(".mcp.json"),
+            serde_json::to_string_pretty(&json!({ "mcpServers": { "reva": { "type": "stdio", "command": exe(), "args": reva_args() } } })).map_err(|e| e.to_string())?,
+        ),
+        (root.join("skills").join("reva").join("SKILL.md"), skill.to_string()),
+    ];
+    for (p, c) in &files {
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        std::fs::write(p, c).map_err(|e| format!("{}: {e}", p.display()))?;
+        outln!("escrito {}", p.display());
+    }
+    outln!("Plugin listo. En Claude Code: /plugin marketplace add {} y después /plugin install reva@reva", dir.display());
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -359,6 +409,19 @@ mod tests {
         let fresh = updated(Fmt::CodexToml, "codex", "model = \"o3\"\n").unwrap();
         assert!(fresh.ends_with("args = [\"mcp\"]\n"));
         assert_eq!(updated(Fmt::CodexToml, "codex", &new).unwrap(), new);
+    }
+
+    #[test]
+    fn grok_uses_toml_and_plugin_writes_files() {
+        assert!(agents().iter().any(|a| a.id == "grok" && a.fmt == Fmt::CodexToml));
+        let d = std::env::temp_dir().join(format!("reva-plugin-{}", std::process::id()));
+        plugin(&d).unwrap();
+        let m: Value = serde_json::from_str(&std::fs::read_to_string(d.join(".claude-plugin/marketplace.json")).unwrap()).unwrap();
+        assert_eq!(m["plugins"][0]["source"], "./reva");
+        let mcp: Value = serde_json::from_str(&std::fs::read_to_string(d.join("reva/.mcp.json")).unwrap()).unwrap();
+        assert_eq!(mcp["mcpServers"]["reva"]["args"][0], "mcp");
+        assert!(d.join("reva/skills/reva/SKILL.md").is_file());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

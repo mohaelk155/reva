@@ -1,0 +1,25 @@
+[package]
+name = "reva-lab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Laboratorio: parches binarios, verificación de reconstrucciones (compilación y ejecución diferencial), generador Theos/Logos, auditoría de exposición de releases y entornos Docker"
+
+[dependencies]
+reva-core = { workspace = true }
+reva-web = { workspace = true }
+reva-capture = { workspace = true }
+reva-live = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+goblin = { workspace = true }
+regex = { workspace = true }
+zip = { workspace = true }
+base64 = { workspace = true }
+yaxpeax-x86 = { workspace = true }
+yaxpeax-arm = { workspace = true }
+yaxpeax-arch = { workspace = true }
+
+[lints]
+workspace = true

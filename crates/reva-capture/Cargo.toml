@@ -15,6 +15,11 @@ zip = { workspace = true }
 quick-xml = { workspace = true }
 regex = { workspace = true }
 reva-web = { workspace = true }
+tar = { workspace = true }
+ruzstd = { workspace = true }
+lzma-rs = { workspace = true }
+flate2 = { workspace = true }
+goblin = { workspace = true }
 
 [lints]
 workspace = true

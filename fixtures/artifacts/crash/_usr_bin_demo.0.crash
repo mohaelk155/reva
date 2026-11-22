@@ -1,0 +1,13 @@
+ProblemType: Crash
+Architecture: amd64
+Date: Sun Nov 22 02:00:00 2026
+DistroRelease: Ubuntu 24.04
+ExecutablePath: /usr/bin/demo
+Package: demo 1.2-1
+Signal: 11
+StacktraceTop:
+ parse (s=0x55 "boom!") at segv.c:3
+ handle (s=...) at segv.c:4
+ main () at segv.c:5
+CoreDump: base64
+ H4sICAAAAAAC/0NvcmVEdW1wAA==

@@ -134,6 +134,7 @@ pub fn defs() -> Vec<ToolDef> {
             required: &["path"],
         });
     }
+    v.extend(crate::extra::defs());
     v
 }
 
@@ -151,6 +152,7 @@ pub fn uses_session(name: &str) -> bool {
             | "reva_inspect_network_capture"
             | "reva_inspect_pcap"
     ) && !ARTIFACT_TOOLS.iter().any(|t| t.0 == name)
+        && !crate::extra::NAMES.contains(&name)
 }
 
 pub fn paged(name: &str) -> bool {

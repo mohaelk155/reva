@@ -7,6 +7,7 @@
 
 pub mod apple;
 pub mod http;
+pub mod ios;
 pub mod pcap;
 pub mod process;
 pub mod site;
@@ -62,6 +63,14 @@ pub fn sniff_har(i: &Input) -> bool {
 pub fn inspect_har(i: &Input) -> Result<Report, String> {
     let (ex, meta) = http::parse_har(&i.bytes)?;
     Ok(http_report("har", &ex, meta))
+}
+
+pub fn sniff_mitm(i: &Input) -> bool {
+    http::is_mitm(&i.bytes)
+}
+pub fn inspect_mitm(i: &Input) -> Result<Report, String> {
+    let (ex, meta) = http::parse_mitm(&i.bytes)?;
+    Ok(http_report("mitmproxy", &ex, meta))
 }
 
 pub fn sniff_saz(i: &Input) -> bool {
@@ -325,6 +334,24 @@ pub fn kinds() -> Vec<Kind> {
             title: "HAR (HTTP Archive)",
             inspect: inspect_har,
             sniff: sniff_har,
+        },
+        Kind {
+            id: "ipa",
+            title: "iOS app (.ipa)",
+            inspect: ios::inspect_ipa,
+            sniff: ios::sniff_ipa,
+        },
+        Kind {
+            id: "deb_package",
+            title: "Debian/jailbreak package (.deb, Theos tweaks)",
+            inspect: ios::inspect_deb,
+            sniff: ios::sniff_deb,
+        },
+        Kind {
+            id: "mitmproxy",
+            title: "mitmproxy flows (mitmdump -w)",
+            inspect: inspect_mitm,
+            sniff: sniff_mitm,
         },
         Kind {
             id: "saz",
