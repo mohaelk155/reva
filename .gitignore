@@ -1,8 +1,32 @@
+﻿# Rust
 target/
 *.o
+*.rlib
+*.rmeta
+
+# Node
 ui/node_modules/
 node_modules/
 ui/dist/
 apps/desktop/src-tauri/gen/
+
+# Python
 __pycache__/
 *.pyc
+
+# Prebuilt binaries (go to GitHub Releases, not the tree)
+/Reva.exe
+/reva-cli.exe
+/reva-linux-x64
+/reva-macos-*
+
+# Local scratch
+_to_delete/
+_work/
+*.bak
+*.backup
+Native_arm64_informe.*
+
+# OS
+.DS_Store
+Thumbs.db

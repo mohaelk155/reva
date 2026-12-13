@@ -1,4 +1,4 @@
-[workspace]
+﻿[workspace]
 resolver = "2"
 members = [
     "crates/reva-core",
@@ -29,7 +29,7 @@ members = [
     "apps/desktop/src-tauri",
 ]
 # La app de escritorio necesita WebView del sistema; `cargo build/test` sin -p
-# compila solo el núcleo y el CLI.
+# compila solo el nÃºcleo y el CLI.
 default-members = [
     "crates/reva-core",
     "crates/reva-macho",
@@ -63,6 +63,8 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Kabra (@KabraxKing)"]
+repository = "https://github.com/mohaelk155/reva"
+homepage   = "https://github.com/mohaelk155/reva"
 rust-version = "1.80"
 
 [workspace.dependencies]
@@ -129,3 +131,4 @@ indexing_slicing = "warn"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
