@@ -1,6 +1,7 @@
 ﻿# Rust
 target/
 *.o
+!fixtures/**/*.o
 *.rlib
 *.rmeta
 
@@ -30,3 +31,4 @@ Native_arm64_informe.*
 # OS
 .DS_Store
 Thumbs.db
+
